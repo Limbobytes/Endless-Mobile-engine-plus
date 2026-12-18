@@ -1,0 +1,8 @@
+build-termux/
+build/
+# Bulk game assets are recoverable from the endless-mobile-61.zip release; not tracked.
+images/
+sounds/
+android/app/src/main/assets/endless-sky-data/images/
+android/app/src/main/assets/endless-sky-data/sounds/
+android/app/build/

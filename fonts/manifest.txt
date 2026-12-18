@@ -1,0 +1,20 @@
+# Built-in font registry for the TTF text renderer.
+#
+# The engine uses a "base font - priority font - system font" chain: the
+# game first tries the selected priority font for every glyph, then the
+# selected base font, then any system font it can find. The fonts listed
+# here are the engine's built-in choices for each category; the active
+# font of each category is stored in preferences.txt.
+#
+# Syntax:
+#   font <file name relative to this directory>
+#     category <base|priority>
+
+font DroidSansFallback.ttf
+  category base
+font wqy-microhei.ttf
+  category base
+font Ubuntu-Regular.ttf
+  category priority
+font GoogleSans-Regular.ttf
+  category priority
