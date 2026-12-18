@@ -19,6 +19,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Command.h"
 #include "DataPackages.h"
 #include "DialogPanel.h"
+#ifdef __ANDROID__
+#include "AndroidFile.h"
+#endif
 #include "text/Font.h"
 #include "text/FontRegistry.h"
 #include "text/FontSet.h"
@@ -349,6 +352,27 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		needsRestart = FontRegistry::HasChanged();
 		Refresh();
 	}
+#ifdef __ANDROID__
+	else if(key == 'i' && page == 'f')
+	{
+		// Import a font file, picked with the Android file chooser. It is copied
+		// into the player's fonts folder, so it keeps working even if the
+		// original file is moved or deleted.
+		AndroidFile file;
+		string name;
+		const string data = file.GetFile("Select a font file (.ttf, .otf, .ttc)", "font/*", name);
+		if(data.empty() || !FontRegistry::ImportFontData(name, data))
+		{
+			if(!data.empty())
+				GetUI().Push(DialogPanel::Info("Unable to import the font \"" + name + "\"."));
+			return true;
+		}
+		needsRestart = true;
+		Refresh();
+		GetUI().Push(DialogPanel::Info("Imported the font \"" + name + "\". "
+			"It is enabled after the game is restarted."));
+	}
+#endif
 	else if(key == 'b' || key == SDLK_ESCAPE || key == SDLK_AC_BACK || command.Has(Command::MENU))
 		GetUI().Pop(this);
 	else
@@ -579,7 +603,9 @@ void ExtensionPanel::RenderFontDescription()
 		text = "No font selected.\n";
 
 	text += "\nPriority fonts are tried first for every glyph; base fonts fill the gaps. "
-		"Built-in fonts cannot be deleted, imported fonts can ('x').";
+		"Built-in fonts cannot be deleted, imported fonts can ('x').\n"
+		"Import fonts with the Import button (Android), or by placing font files "
+		"(.ttf, .otf, .ttc) in: " + Files::UserFonts().string() + "\n";
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);

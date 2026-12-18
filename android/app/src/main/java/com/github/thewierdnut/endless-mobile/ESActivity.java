@@ -17,6 +17,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipEntry;
 import android.provider.OpenableColumns;
 import android.database.Cursor;
+import android.database.Cursor;
 
 import android.util.Log;
 
@@ -73,6 +74,7 @@ public class ESActivity extends SDLActivity
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(mime_type);
         loaded_file_content = null;
+        loaded_file_name = null;
         synchronized(load_file_lock)
         {
             load_file_lock[0] = 0;
@@ -94,6 +96,36 @@ public class ESActivity extends SDLActivity
         byte[] ret = loaded_file_content;
         loaded_file_content = null;
         return ret;
+    }
+
+    // Call to get the display name of the last file picked with getFile.
+    protected String getImportedFileName()
+    {
+        return loaded_file_name;
+    }
+
+    // Query the display name of a document URI (Storage Access Framework).
+    private String queryDisplayName(Uri uri)
+    {
+        String name = uri.getLastPathSegment();
+        try
+        {
+            String[] columns = {android.provider.OpenableColumns.DISPLAY_NAME};
+            Cursor cursor = getContext().getContentResolver().query(uri, columns, null, null, null);
+            if (cursor != null && cursor.moveToFirst())
+            {
+                int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (index >= 0)
+                    name = cursor.getString(index);
+            }
+            if (cursor != null)
+                cursor.close();
+        }
+        catch(Exception e)
+        {
+            // Fall back to the last path segment.
+        }
+        return name;
     }
 
     // Call to unzip a plugin
@@ -161,6 +193,10 @@ public class ESActivity extends SDLActivity
                     }
                     loaded_file_content = bs.toByteArray();
                     input.close();
+
+                    // Keep the display name of the picked file, for importing
+                    // it under its own name.
+                    loaded_file_name = queryDisplayName(uri);
                 }
                 catch(IOException e)
                 {
@@ -315,6 +351,7 @@ public class ESActivity extends SDLActivity
 
     byte[] save_file_content;
     byte[] loaded_file_content;
+    String loaded_file_name;
     int[] load_file_lock = new int[1];
     int[] zip_file_lock = new int[1]; // 0 pending, 1 success, 2 failure
     String unzip_path;

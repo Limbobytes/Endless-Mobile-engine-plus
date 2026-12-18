@@ -61,8 +61,10 @@ public:
 	/// Prompt the user for a file, and then return its contents. If the user
 	/// cancels or something, the returned string will be empty. Any errors will
 	/// be displayed to the user in the java code.
-	std::string GetFile(const std::string& prompt, const std::string& mime_type="text/plain")
+	/// The picked file's display name is stored in out_name.
+	std::string GetFile(const std::string& prompt, const std::string& mime_type, std::string& out_name)
 	{
+		out_name.clear();
 		jobject context = (jobject)SDL_AndroidGetActivity();
       // void getFile(java.lang.String, java.lang.String)
 		jmethodID getFile = m_env->GetMethodID(m_env->GetObjectClass(context),
@@ -86,6 +88,22 @@ public:
 		tmp.resize(len);
 		m_env->GetByteArrayRegion(data, 0, len, (jbyte*)tmp.data());
 		m_env->DeleteLocalRef(data);
+
+		// Ask for the display name of the picked file.
+		jmethodID getImportedFileName = m_env->GetMethodID(m_env->GetObjectClass(context),
+				"getImportedFileName", "()Ljava/lang/String;");
+		jstring name = (jstring)m_env->CallObjectMethod(context, getImportedFileName);
+		if(!m_env->IsSameObject(name, NULL))
+		{
+			const char* name_str = m_env->GetStringUTFChars(name, nullptr);
+			if(name_str)
+			{
+				out_name = name_str;
+				m_env->ReleaseStringUTFChars(name, name_str);
+			}
+			m_env->DeleteLocalRef(name);
+		}
+
 		return std::string(tmp.begin(), tmp.end());
 	}
 

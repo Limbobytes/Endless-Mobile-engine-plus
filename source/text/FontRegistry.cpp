@@ -41,12 +41,34 @@ namespace {
 		return fontsDirectory;
 	}
 
+	// Whether the font registry and its states have been built already.
+	bool &EntriesBuilt()
+	{
+		static bool built = false;
+		return built;
+	}
+
+	bool &StatesBuilt()
+	{
+		static bool built = false;
+		return built;
+	}
+
+	// The (mutable) storage of the font entries.
+	vector<FontEntry> &EntriesStorage()
+	{
+		static vector<FontEntry> entries;
+		return entries;
+	}
+
 	// All font entries: built-in fonts (in the order the manifest lists them),
 	// then the player's fonts (sorted by name).
 	const vector<FontEntry> &Entries()
 	{
-		static const vector<FontEntry> entries = [] {
-			vector<FontEntry> entries;
+		if(!EntriesBuilt())
+		{
+			EntriesBuilt() = true;
+			auto &entries = EntriesStorage();
 
 			DataFile manifest(FontsDirectory() / "manifest.txt");
 			for(const DataNode &node : manifest)
@@ -79,10 +101,8 @@ namespace {
 				entry.isUser = true;
 				entries.push_back(std::move(entry));
 			}
-
-			return entries;
-		}();
-		return entries;
+		}
+		return EntriesStorage();
 	}
 
 	// The fonts enabled by default: the base and priority fonts that preserve
@@ -104,10 +124,9 @@ namespace {
 	map<string, FontState> &States()
 	{
 		static map<string, FontState> states;
-		static bool initialized = false;
-		if(!initialized)
+		if(!StatesBuilt())
 		{
-			initialized = true;
+			StatesBuilt() = true;
 
 			// Read the persisted state.
 			DataFile fonts(Files::Config() / "fonts.txt");
@@ -374,19 +393,53 @@ bool FontRegistry::ImportFont(const filesystem::path &file)
 		return false;
 
 	const filesystem::path destination = Files::UserFonts() / file.filename();
-	if(!Files::Copy(file, destination))
+	string data = Files::Read(file);
+	if(data.empty())
 	{
 		Logger::Log("Unable to import the font \"" + file.string() + "\".", Logger::Level::WARNING);
+		return false;
+	}
+	return ImportFontData(file.filename().string(), data);
+}
+
+
+
+bool FontRegistry::ImportFontData(const string &fileName, const string &data)
+{
+	const filesystem::path destination = Files::UserFonts() / fileName;
+	const string extension = destination.extension().string();
+	if(extension != ".ttf" && extension != ".otf" && extension != ".ttc")
+	{
+		Logger::Log("The file \"" + fileName + "\" is not a font file (.ttf, .otf, .ttc).",
+			Logger::Level::WARNING);
+		return false;
+	}
+
+	Files::Write(destination, data);
+	if(!Files::Exists(destination))
+	{
+		Logger::Log("Unable to import the font \"" + fileName + "\".", Logger::Level::WARNING);
 		return false;
 	}
 
 	// A newly imported font is enabled by default, unless it was disabled
 	// before (a re-import of a font the player turned off).
-	const string stem = file.stem().string();
+	const string stem = destination.stem().string();
 	if(!States()[stem].loaded)
 		States()[stem].enabled = true;
 	SaveStates();
+	Invalidate();
 	return true;
+}
+
+
+
+void FontRegistry::Invalidate()
+{
+	EntriesStorage().clear();
+	States().clear();
+	EntriesBuilt() = false;
+	StatesBuilt() = false;
 }
 
 

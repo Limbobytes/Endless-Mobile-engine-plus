@@ -1489,6 +1489,10 @@ interface "extensions"
 	button a "Activate"
 		center -254 210
 		dimensions 120 30
+	visible if "show fonts"
+	button i "_Import..."
+		center -254 210
+		dimensions 120 30
 	visible
 	button x "_Delete"
 		center -104 210

@@ -63,6 +63,14 @@ public:
 	// keeps working even if the original file is moved or deleted. Returns
 	// false if the file could not be copied.
 	static bool ImportFont(const std::filesystem::path &file);
+	// Import font data (e.g. picked with the Android file chooser) under the
+	// given file name: it is stored in the player's fonts folder. Returns false
+	// if the name has no font extension or the data could not be written.
+	static bool ImportFontData(const std::string &fileName, const std::string &data);
+
+	// Forget the cached font list and states, so that imported fonts become
+	// visible without restarting (they still need a restart to be rendered).
+	static void Invalidate();
 	// Delete the player's font with the given name. Built-in fonts cannot be
 	// deleted; this returns false for them.
 	static bool DeleteFont(const std::string &name);
