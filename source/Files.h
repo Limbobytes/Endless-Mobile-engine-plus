@@ -44,6 +44,8 @@ public:
 	static const std::filesystem::path &GlobalPlugins();
 	// The directory where game data packages are manually imported by the player.
 	static const std::filesystem::path &GameDataPackages();
+	// The directory where the player's own fonts are imported.
+	static const std::filesystem::path &UserFonts();
 	static const std::filesystem::path &Tests();
 
 	// Get a list of all regular files in the given directory.
@@ -82,6 +84,8 @@ public:
 	static void OpenUserSavesFolder();
 	// Open the game data package directory in the player's native file explorer.
 	static void OpenGameDataFolder();
+	// Open the player's fonts directory in their native file explorer.
+	static void OpenUserFontsFolder();
 
 	// Logging to the error-log. Actual calls should be done through Logger
 	// and not directly here to ensure that other logging actions also

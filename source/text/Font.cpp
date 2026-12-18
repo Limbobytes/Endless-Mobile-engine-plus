@@ -148,6 +148,7 @@ void Font::Load(const vector<FontSource> &faces, int size)
 
 		this->faces.emplace_back();
 		FontFace &face = this->faces.back();
+		face.path = source.path;
 		face.data.assign(data.begin(), data.end());
 
 		if(FT_New_Memory_Face(ftLibrary, face.data.data(),
@@ -171,6 +172,15 @@ void Font::Load(const vector<FontSource> &faces, int size)
 		const FT_UInt spaceIndex = FT_Get_Char_Index(primary, ' ');
 		if(spaceIndex && !FT_Load_Glyph(primary, spaceIndex, FT_LOAD_RENDER))
 			space = (primary->glyph->advance.x >> 6) / static_cast<float>(renderScale);
+	}
+
+	if(!this->faces.empty())
+	{
+		// Log the font chain, so that it is visible which fonts are used.
+		string chain;
+		for(const auto &face : this->faces)
+			chain += (chain.empty() ? "" : ", ") + face.path.filename().string();
+		Logger::Log("Text font chain (" + to_string(size) + "px): " + chain, Logger::Level::INFO);
 	}
 
 	SetUpShader();

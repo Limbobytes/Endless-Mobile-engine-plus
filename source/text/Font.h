@@ -100,6 +100,7 @@ private:
 	// A loaded font file: the font data kept alive for the FreeType face, since
 	// fonts are read into memory (which also works for Android assets).
 	struct FontFace {
+		std::filesystem::path path;
 		std::vector<unsigned char> data;
 		FT_Face face = nullptr;
 	};

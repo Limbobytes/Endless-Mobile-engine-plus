@@ -160,7 +160,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/GamepadCursor.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/GamepadPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/GamerulesPanel.cpp
-   ${CMAKE_SOURCE_DIR}/../../../source/GameDataPanel.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/ExtensionPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/GameVersion.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Gesture.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Government.cpp

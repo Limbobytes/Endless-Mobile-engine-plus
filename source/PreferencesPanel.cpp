@@ -23,7 +23,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DialogPanel.h"
 #include "Files.h"
 #include "text/Font.h"
-#include "text/FontRegistry.h"
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
@@ -105,10 +104,6 @@ namespace {
 	const string TRIBUTE_CONFIRMATION = "Tribute confirmation";
 	const string AMMO_REFILL = "Auto refill ammo";
 	const string TEXT_ALIGNMENT = "Text alignment";
-	// Font management: the priority font is tried first for every glyph, then
-	// the base font, then a system font.
-	const string BASE_FONT_SETTING = "Base font";
-	const string PRIORITY_FONT_SETTING = "Priority font";
 #ifdef _WIN32
 	const string TITLE_BAR_THEME = "Title bar theme";
 	const string WINDOW_ROUNDING = "Window rounding";
@@ -1034,8 +1029,6 @@ void PreferencesPanel::DrawSettings()
 		NOTIFY_ON_DEST,
 		"Save message log",
 		TEXT_ALIGNMENT,
-		PRIORITY_FONT_SETTING,
-		BASE_FONT_SETTING,
 #ifdef _WIN32
 		"\t",
 		"Windows Options",
@@ -1309,11 +1302,6 @@ void PreferencesPanel::DrawSettings()
 		{
 			isOn = true;
 			text = Preferences::TextAlignmentSetting();
-		}
-		else if(setting == BASE_FONT_SETTING || setting == PRIORITY_FONT_SETTING)
-		{
-			isOn = true;
-			text = setting == BASE_FONT_SETTING ? Preferences::BaseFont() : Preferences::PriorityFont();
 		}
 #ifdef _WIN32
 		else if(setting == TITLE_BAR_THEME)
@@ -1687,23 +1675,6 @@ void PreferencesPanel::HandleSettingsString(const string &str, Point cursorPosit
 	{
 		Preferences::ToggleTextAlignment();
 		CustomEvents::SendAdjustText();
-	}
-	else if(str == BASE_FONT_SETTING || str == PRIORITY_FONT_SETTING)
-	{
-		// Cycle through the engine's built-in fonts of this category. The new
-		// font takes effect the next time the game starts.
-		const string &category = str == BASE_FONT_SETTING ? "base" : "priority";
-		const vector<string> fonts = FontRegistry::FontNames(category);
-		if(fonts.empty())
-			return;
-		const string &current = str == BASE_FONT_SETTING ? Preferences::BaseFont() : Preferences::PriorityFont();
-		auto it = find(fonts.begin(), fonts.end(), current);
-		const string next = fonts[(it == fonts.end() ? 0 : it - fonts.begin() + 1) % fonts.size()];
-		if(str == BASE_FONT_SETTING)
-			Preferences::SetBaseFont(next);
-		else
-			Preferences::SetPriorityFont(next);
-		GetUI().Push(DialogPanel::Info("The text font is changed after the game is restarted."));
 	}
 #ifdef _WIN32
 	else if(str == TITLE_BAR_THEME)

@@ -305,14 +305,6 @@ public:
 
 	static int GetPreviousSaveCount();
 
-	/// The fonts used for text rendering. The priority font is tried first for
-	/// every glyph; the base font is the fallback; a system font is the last
-	/// resort. Font names are file names without extension, e.g. "DroidSansFallback".
-	static const std::string &BaseFont();
-	static void SetBaseFont(const std::string &font);
-	static const std::string &PriorityFont();
-	static void SetPriorityFont(const std::string &font);
-
 	/// The name of the active game data package, i.e. the folder inside the
 	/// game data directory, or empty if the engine-only content is used.
 	static const std::string &GameDataPackage();

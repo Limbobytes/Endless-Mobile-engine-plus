@@ -49,10 +49,6 @@ namespace {
 	int scrollSpeed = 60;
 	int tooltipActivation = 60;
 
-	// Built-in default fonts. The priority font is tried first for every
-	// glyph; the base font is the fallback; a system font is the last resort.
-	string baseFont = "DroidSansFallback";
-	string priorityFont = "Ubuntu-Regular";
 	// The active game data package, i.e. the folder inside the game data
 	// directory. Empty means the engine-only content is used.
 	string gameDataPackage;
@@ -341,10 +337,6 @@ void Preferences::Load()
 			ammoRefillIndex = clamp<int>(node.Value(1), 0, AMMO_REFILL_SETTINGS.size() - 1);
 		else if(key == "Text alignment")
 			textAlignmentIndex = clamp<int>(node.Value(1), 0, TEXT_ALIGNMENT_SETTINGS.size() - 1);
-		else if(key == "base font" && hasValue)
-			baseFont = node.Token(1);
-		else if(key == "priority font" && hasValue)
-			priorityFont = node.Token(1);
 		else if(key == "game data package")
 			gameDataPackage = hasValue ? node.Token(1) : "";
 #ifdef _WIN32
@@ -463,8 +455,6 @@ void Preferences::Save()
 	out.Write("Ammo refill", ammoRefillIndex);
 	out.Write("Text alignment", textAlignmentIndex);
 	out.Write("previous saves", previousSaveCount);
-	out.Write("base font", baseFont);
-	out.Write("priority font", priorityFont);
 	out.Write("game data package", gameDataPackage);
 #ifdef _WIN32
 	if(WinVersion::SupportsDarkTheme())
@@ -490,36 +480,6 @@ bool Preferences::Has(const string &name)
 void Preferences::Set(const string &name, bool on)
 {
 	settings[name] = on;
-	Preferences::Save();
-}
-
-
-
-const string &Preferences::BaseFont()
-{
-	return baseFont;
-}
-
-
-
-void Preferences::SetBaseFont(const string &font)
-{
-	baseFont = font;
-	Preferences::Save();
-}
-
-
-
-const string &Preferences::PriorityFont()
-{
-	return priorityFont;
-}
-
-
-
-void Preferences::SetPriorityFont(const string &font)
-{
-	priorityFont = font;
 	Preferences::Save();
 }
 

@@ -53,6 +53,7 @@ namespace {
 	filesystem::path userPluginPath;
 	filesystem::path globalPluginPath;
 	filesystem::path gameDataPackagePath;
+	filesystem::path userFontsPath;
 	filesystem::path testPath;
 
 	shared_ptr<iostream> errorLog;
@@ -342,6 +343,10 @@ void Files::Init(const char *const *argv)
 	gameDataPackagePath = config / "game data";
 	CreateFolder(gameDataPackagePath);
 
+	// Create the "fonts" directory where players import their own font files.
+	userFontsPath = config / "fonts";
+	CreateFolder(userFontsPath);
+
 	// Check that all the directories exist.
 	if(!Exists(dataPath) || !Exists(imagePath) || !Exists(soundPath))
 		throw runtime_error("Unable to find the resource directories!");
@@ -353,6 +358,8 @@ void Files::Init(const char *const *argv)
 		throw runtime_error("Unable to create plugins directory!");
 	if(!Exists(gameDataPackagePath))
 		throw runtime_error("Unable to create game data directory!");
+	if(!Exists(userFontsPath))
+		throw runtime_error("Unable to create fonts directory!");
 }
 
 
@@ -423,6 +430,13 @@ const filesystem::path &Files::GlobalPlugins()
 const filesystem::path &Files::GameDataPackages()
 {
 	return gameDataPackagePath;
+}
+
+
+
+const filesystem::path &Files::UserFonts()
+{
+	return userFontsPath;
 }
 
 
@@ -780,6 +794,14 @@ void Files::OpenUserPluginFolder()
 void Files::OpenGameDataFolder()
 {
 	OpenFolder(gameDataPackagePath);
+}
+
+
+
+// Open the player's fonts directory in their native file explorer.
+void Files::OpenUserFontsFolder()
+{
+	OpenFolder(userFontsPath);
 }
 
 

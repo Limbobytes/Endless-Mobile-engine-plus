@@ -159,8 +159,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Gamerules.h
 	GamerulesPanel.cpp
 	GamerulesPanel.h
-	GameDataPanel.cpp
-	GameDataPanel.h
+	ExtensionPanel.cpp
+	ExtensionPanel.h
 	GameVersion.cpp
 	GameVersion.h
 	GameWindow.cpp
