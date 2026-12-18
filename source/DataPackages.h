@@ -33,7 +33,8 @@ class DataPackages {
 public:
 	// Metadata about a single data package.
 	struct Package {
-		// The name of the package: its folder name.
+		// The name of the package: its folder name, or the archive's name
+		// without the extension.
 		std::string name;
 		// The manifest fields, with the folder name as the default display name.
 		std::string displayName;
@@ -41,6 +42,10 @@ public:
 		std::string version;
 		// A description of the package, from its manifest.
 		std::string about;
+
+		// Whether the package is a compressed zip archive, read directly,
+		// instead of a folder.
+		bool isArchive = false;
 
 		std::filesystem::path path;
 

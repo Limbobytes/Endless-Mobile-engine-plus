@@ -74,9 +74,12 @@ class UniverseObjects {
 	friend class GameData;
 	friend class TestData;
 public:
-	// Load game objects from the given directories of definitions.
+	// Load game objects from the given directories of definitions. The data
+	// package path (if any) is the source whose UI data (data/_ui) is skipped:
+	// the engine's interface data is never overridden by a data package.
 	std::shared_future<void> Load(TaskQueue &queue, const std::vector<std::filesystem::path> &sources,
-		const PlayerInfo &player, const ConditionsStore *globalConditions, bool debugMode = false);
+		const PlayerInfo &player, const ConditionsStore *globalConditions, bool debugMode = false,
+		const std::filesystem::path &dataPackagePath = std::filesystem::path());
 	// Determine the fraction of data files read from disk.
 	double GetProgress() const;
 	// Resolve every game object dependency.

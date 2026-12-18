@@ -159,6 +159,8 @@ void ExtensionPanel::DrawPackages()
 			});
 
 		string text = package.displayName;
+		if(package.isArchive)
+			text += " (archive)";
 		if(!package.version.empty())
 			text += " (" + package.version + (package.needsNewerEngine ? ", newer)" : ")");
 

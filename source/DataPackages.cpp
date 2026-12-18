@@ -21,8 +21,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Logger.h"
 #include "Preferences.h"
 
-#include <minizip/unzip.h>
-
 #include <algorithm>
 #include <cstdlib>
 #include <sstream>
@@ -79,76 +77,7 @@ namespace {
 		return string();
 	}
 
-	// Extract a zip archive into the given target directory. Returns whether
-	// all files were extracted successfully.
-	bool Unzip(const filesystem::path &zipPath, const filesystem::path &target)
-	{
-		unzFile zip = unzOpen(zipPath.c_str());
-		if(!zip)
-		{
-			Logger::Log("Failed to open data package archive \"" + zipPath.string() + "\".", Logger::Level::WARNING);
-			return false;
-		}
 
-		bool ok = (unzGoToFirstFile(zip) == UNZ_OK);
-		while(ok)
-		{
-			char filename[1024] = {'\0'};
-			unz_file_info info;
-			if(unzGetCurrentFileInfo(zip, &info, filename, sizeof(filename), nullptr, 0, nullptr, 0) != UNZ_OK)
-			{
-				ok = false;
-				break;
-			}
-
-			filesystem::path entryPath = target / filename;
-			if(info.uncompressed_size == 0)
-				filesystem::create_directories(entryPath);
-			else
-			{
-				if(unzOpenCurrentFile(zip) != UNZ_OK)
-				{
-					ok = false;
-					break;
-				}
-
-				string data(info.uncompressed_size, '\0');
-				const int read = unzReadCurrentFile(zip, data.data(), info.uncompressed_size);
-				unzCloseCurrentFile(zip);
-				if(read != static_cast<int>(info.uncompressed_size))
-				{
-					ok = false;
-					break;
-				}
-
-				filesystem::create_directories(entryPath.parent_path());
-				auto out = Files::Open(entryPath, true);
-				if(!out)
-				{
-					ok = false;
-					break;
-				}
-				Files::Write(out, data);
-			}
-
-			if(unzGoToNextFile(zip) != UNZ_OK)
-				break;
-		}
-
-		unzClose(zip);
-		return ok;
-	}
-
-	// Move the contents of a directory up one level, merging into its parent.
-	void HoistContents(const filesystem::path &directory)
-	{
-		for(const auto &entry : filesystem::directory_iterator(directory))
-		{
-			filesystem::path destination = directory.parent_path() / entry.path().filename();
-			filesystem::rename(entry.path(), destination);
-		}
-		filesystem::remove(directory);
-	}
 }
 
 
@@ -164,14 +93,25 @@ const filesystem::path &DataPackages::Directory()
 const vector<DataPackages::Package> &DataPackages::List()
 {
 	static vector<Package> packages;
+	auto &packagesRef = packages;
 
 	packages.clear();
-	for(const auto &path : Files::ListDirectories(Directory()))
+
+	// A data package is either a folder in the game data directory, or a zip
+	// archive there. Zip archives stay compressed and are read directly, like
+	// the zipped plugins are: their content does not need to be extracted
+	// first. (The archives must be standard deflate zips, which is what the
+	// engine's zip reader supports.) Note that Files::List only returns files,
+	// while the folders are listed separately.
+	auto addPackage = [&packagesRef](const filesystem::path &path, bool isArchive)
 	{
 		Package package;
-		package.name = path.filename().string();
+		package.name = isArchive ? path.stem().string() : path.filename().string();
 		package.path = path;
+		package.isArchive = isArchive;
 
+		// The manifest is read from the package's root, through the zip when
+		// the package is an archive.
 		DataFile manifest(path / MANIFEST_NAME);
 		for(const DataNode &node : manifest)
 		{
@@ -191,7 +131,25 @@ const vector<DataPackages::Package> &DataPackages::List()
 		package.isActive = (package.name == Preferences::GameDataPackage());
 
 		packages.push_back(std::move(package));
-	}
+	};
+
+	// The folder packages, then the compressed (zip) ones.
+	for(const auto &path : Files::ListDirectories(Directory()))
+		addPackage(path, false);
+	for(const auto &path : Files::List(Directory()))
+		if(path.extension() == ".zip" && filesystem::is_regular_file(path))
+			addPackage(path, true);
+
+	// If a package exists both as a folder and as an archive, keep the folder
+	// (it may have been extracted earlier), so the list has no duplicates.
+	vector<string> folderNames;
+	for(const auto &package : packages)
+		if(!package.isArchive)
+			folderNames.push_back(package.name);
+	packages.erase(std::remove_if(packages.begin(), packages.end(), [&folderNames](const Package &package)
+	{
+		return package.isArchive && std::find(folderNames.begin(), folderNames.end(), package.name) != folderNames.end();
+	}), packages.end());
 
 	sort(packages.begin(), packages.end(), [](const Package &a, const Package &b)
 	{
@@ -294,43 +252,29 @@ void DataPackages::ImportArchives()
 	if(!Files::Exists(Directory()))
 		Files::CreateFolder(Directory());
 
-	for(const auto &path : Files::List(Directory()))
+	// Replace symbolic links with real copies: a package must keep working even
+	// if the player moves or deletes the original folder it was linked from.
+	for(const auto &path : Files::ListDirectories(Directory()))
 	{
-		if(path.extension() != ".zip" || !filesystem::is_regular_file(path))
+		error_code ec;
+		if(!filesystem::is_symlink(path, ec))
 			continue;
 
-		filesystem::path target = Directory() / path.stem();
-		filesystem::path marker = target / ".imported";
-		if(Files::Exists(marker))
+		const filesystem::path temporary = Directory() / (path.filename().string() + ".import");
+		filesystem::remove_all(temporary, ec);
+		filesystem::copy(path, temporary, filesystem::copy_options::recursive, ec);
+		if(ec)
 		{
-			// Skip already-extracted archives, unless the archive is newer.
-			const string saved = Files::Read(marker);
-			const string current = to_string(static_cast<long long>(
-				filesystem::last_write_time(path).time_since_epoch().count()));
-			if(saved == current)
-				continue;
-		}
-
-		// Clear any previous, failed extraction attempt.
-		if(Files::Exists(target))
+			Logger::Log("Failed to copy the linked data package \"" + path.string() + "\" into the game data folder.",
+				Logger::Level::WARNING);
 			continue;
-
-		if(filesystem::create_directory(target) && Unzip(path, target))
-		{
-			// If the archive contained a single top-level directory, move its
-			// contents up, so the package root contains data/, images/, sounds/.
-			vector<filesystem::path> entries = Files::ListDirectories(target);
-			if(entries.size() == 1 && !Files::Exists(target / MANIFEST_NAME))
-				HoistContents(entries.front());
-
-			Files::Write(marker, to_string(static_cast<long long>(
-				filesystem::last_write_time(path).time_since_epoch().count())));
-			Logger::Log("Imported data package archive \"" + path.filename().string() + "\".", Logger::Level::INFO);
 		}
-		else
-		{
-			Logger::Log("Failed to extract data package archive \"" + path.string() + "\".", Logger::Level::WARNING);
-			filesystem::remove_all(target);
-		}
+		filesystem::remove(path, ec);
+		filesystem::rename(temporary, path, ec);
+		Logger::Log("Copied the data package \"" + path.filename().string() + "\" into the game data folder.",
+			Logger::Level::INFO);
 	}
+
+	// Zip archives stay compressed and are read directly, like the zipped
+	// plugins: there is nothing to extract.
 }

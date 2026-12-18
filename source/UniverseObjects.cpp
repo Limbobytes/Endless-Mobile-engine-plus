@@ -38,14 +38,15 @@ using namespace std;
 
 
 shared_future<void> UniverseObjects::Load(TaskQueue &queue, const vector<filesystem::path> &sources,
-	const PlayerInfo &player, const ConditionsStore *globalConditions, bool debugMode)
+	const PlayerInfo &player, const ConditionsStore *globalConditions, bool debugMode,
+	const filesystem::path &dataPackagePath)
 {
 	progress = 0.;
 
 	// We need to copy any variables used for loading to avoid a race condition.
 	// 'this' is not copied, so 'this' shouldn't be accessed after calling this
 	// function (except for calling GetProgress which is safe due to the atomic).
-	return queue.Run([this, &player, &sources, globalConditions, debugMode]() noexcept -> void
+	return queue.Run([this, &player, &sources, globalConditions, debugMode, &dataPackagePath]() noexcept -> void
 		{
 			vector<filesystem::path> files;
 			for(const auto &source : sources)
@@ -54,6 +55,22 @@ shared_future<void> UniverseObjects::Load(TaskQueue &queue, const vector<filesys
 				// is, things in folders near the start of the path have the ability to
 				// override things in folders later in the path.
 				auto list = Files::RecursiveList(source / "data");
+
+				// The engine's interface data (data/_ui) is never overridden by
+				// the active data package, even when the package ships its own
+				// copy of it (e.g. a package built from a release's data).
+				if(!dataPackagePath.empty() && source == dataPackagePath)
+				{
+					const filesystem::path dataRoot = source / "data";
+					list.erase(std::remove_if(list.begin(), list.end(), [&dataRoot](const filesystem::path &path)
+					{
+						for(const auto &part : path.lexically_relative(dataRoot))
+							if(part == "_ui")
+								return true;
+						return false;
+					}), list.end());
+				}
+
 				files.reserve(files.size() + list.size());
 				files.insert(files.end(),
 						make_move_iterator(list.begin()),

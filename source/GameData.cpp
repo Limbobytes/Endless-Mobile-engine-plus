@@ -174,7 +174,7 @@ shared_future<void> GameData::BeginLoad(TaskQueue &queue, const PlayerInfo &play
 		});
 	}
 
-	return objects.Load(queue, sources, player, &globalConditions, debugMode);
+	return objects.Load(queue, sources, player, &globalConditions, debugMode, DataPackages::ActivePath());
 }
 
 
@@ -1034,14 +1034,33 @@ void GameData::LoadSources(TaskQueue &queue)
 map<string, shared_ptr<ImageSet>> GameData::FindImages()
 {
 	map<string, shared_ptr<ImageSet>> images;
+
+	// The engine's own interface images are never overridden by the active data
+	// package, even when the package ships its own copy of them.
+	const filesystem::path &packagePath = DataPackages::ActivePath();
+
 	for(const auto &source : sources)
 	{
 		// All names will only include the portion of the path that comes after
 		// this directory prefix.
 		filesystem::path directoryPath = source / "images";
 
+		const bool isPackage = !packagePath.empty() && source == packagePath;
 		vector<filesystem::path> imageFiles = Files::RecursiveList(directoryPath);
 		for(auto &path : imageFiles)
+		{
+			if(isPackage)
+			{
+				bool isEngineImage = false;
+				for(const auto &part : path.lexically_relative(directoryPath))
+					if(part == "_menu" || part == "ui" || part == "icon" || part == "star")
+					{
+						isEngineImage = true;
+						break;
+					}
+				if(isEngineImage)
+					continue;
+			}
 			if(ImageSet::IsImage(path))
 			{
 				ImageFileData data(path, directoryPath);
@@ -1051,6 +1070,7 @@ map<string, shared_ptr<ImageSet>> GameData::FindImages()
 					imageSet.reset(new ImageSet(data.name));
 				imageSet->Add(std::move(data));
 			}
+		}
 	}
 	return images;
 }
