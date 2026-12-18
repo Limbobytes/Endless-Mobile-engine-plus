@@ -133,7 +133,7 @@ void GameDataPanel::Draw()
 	// The details of the selection, on the right.
 	const int detailX = -10;
 	int detailY = LIST_TOP - 25;
-	auto detailLine = [&font, &detailY, &detailX, &bright, &medium, &dim](const string &label,
+	auto detailLine = [&font, &detailY, &detailX, &bright, &medium](const string &label,
 		const string &value, const Color *color = nullptr)
 	{
 		font.Draw(label, Point(detailX + 20, detailY), medium);
@@ -176,9 +176,8 @@ void GameDataPanel::Draw()
 		detailY += 20;
 		aboutText.SetWrapWidth(280);
 		aboutText.SetAlignment(Alignment::LEFT);
-		aboutText.SetText(selected->about);
-		aboutText.Wrap();
-		aboutText.Draw(Point(detailX + 20, detailY));
+		aboutText.Wrap(selected->about);
+		aboutText.Draw(Point(detailX + 20, detailY), bright);
 	}
 
 	// The import instructions.
@@ -199,14 +198,14 @@ void GameDataPanel::Draw()
 
 
 
-void GameDataPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
+bool GameDataPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
 	if(key == SDLK_UP)
 		MoveSelection(-1);
 	else if(key == SDLK_DOWN)
 		MoveSelection(1);
 	else if(key == SDLK_ESCAPE || key == SDLK_AC_BACK)
-		GetUI().Pop();
+		GetUI().Pop(this);
 	else if(key == 'a')
 		ActivateSelection();
 	else if(key == 'x')
@@ -214,9 +213,10 @@ void GameDataPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 	else if(key == 'o')
 		OpenGameDataFolder();
 	else
-		return;
+		return false;
 
 	UI::PlaySound(UI::UISound::NORMAL);
+	return true;
 }
 
 
@@ -328,9 +328,8 @@ void GameDataPanel::DrawBackdrop() const
 
 
 
-void GameDataPanel::DrawButtons() const
+void GameDataPanel::DrawButtons()
 {
-	const Color &bright = *GameData::Colors().Get("bright");
 	const Color &medium = *GameData::Colors().Get("medium");
 
 	const Font &font = FontSet::Get(14);

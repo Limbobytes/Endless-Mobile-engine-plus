@@ -44,6 +44,11 @@ struct FontSource {
 	FontSource() = default;
 	FontSource(std::filesystem::path path, int faceIndex = 0)
 		: path(std::move(path)), faceIndex(faceIndex) {}
+
+	bool operator==(const FontSource &other) const
+	{
+		return faceIndex == other.faceIndex && path == other.path;
+	}
 };
 
 
@@ -108,7 +113,7 @@ private:
 
 	void SetUpShader() const;
 
-	int WidthRawString(const char *str, char after) const;
+	int WidthRawString(const char *str, char after = ' ') const;
 
 	std::string TruncateText(const DisplayText &text, int &width) const;
 	std::string TruncateBack(const std::string &str, int &width) const;

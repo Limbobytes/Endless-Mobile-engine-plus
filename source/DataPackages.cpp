@@ -86,7 +86,7 @@ namespace {
 		unzFile zip = unzOpen(zipPath.c_str());
 		if(!zip)
 		{
-			Logger::Log("Failed to open data package archive \"" + zipPath.string() + "\".");
+			Logger::Log("Failed to open data package archive \"" + zipPath.string() + "\".", Logger::Level::WARNING);
 			return false;
 		}
 
@@ -190,7 +190,7 @@ const vector<DataPackages::Package> &DataPackages::List()
 		package.needsNewerEngine = IsNewerThanSupported(package.version);
 		package.isActive = (package.name == Preferences::GameDataPackage());
 
-		packages.push_back(move(package));
+		packages.push_back(std::move(package));
 	}
 
 	sort(packages.begin(), packages.end(), [](const Package &a, const Package &b)
@@ -291,7 +291,8 @@ void DataPackages::ImportArchives()
 		{
 			// Skip already-extracted archives, unless the archive is newer.
 			const string saved = Files::Read(marker);
-			const string current = to_string(filesystem::last_write_time(path).time_since_epoch().count());
+			const string current = to_string(static_cast<long long>(
+				filesystem::last_write_time(path).time_since_epoch().count()));
 			if(saved == current)
 				continue;
 		}
@@ -308,12 +309,13 @@ void DataPackages::ImportArchives()
 			if(entries.size() == 1 && !Files::Exists(target / MANIFEST_NAME))
 				HoistContents(entries.front());
 
-			Files::Write(marker, to_string(filesystem::last_write_time(path).time_since_epoch().count()));
-			Logger::Log("Imported data package archive \"" + path.filename().string() + "\".");
+			Files::Write(marker, to_string(static_cast<long long>(
+				filesystem::last_write_time(path).time_since_epoch().count())));
+			Logger::Log("Imported data package archive \"" + path.filename().string() + "\".", Logger::Level::INFO);
 		}
 		else
 		{
-			Logger::Log("Failed to extract data package archive \"" + path.string() + "\".");
+			Logger::Log("Failed to extract data package archive \"" + path.string() + "\".", Logger::Level::WARNING);
 			filesystem::remove_all(target);
 		}
 	}

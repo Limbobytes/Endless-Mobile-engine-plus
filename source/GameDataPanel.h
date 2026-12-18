@@ -53,7 +53,7 @@ private:
 	void OpenGameDataFolder() const;
 
 	void DrawBackdrop() const;
-	void DrawButtons() const;
+	void DrawButtons();
 
 	// Shorten a string so it fits the package list column.
 	static std::string Truncate(const std::string &str);

@@ -45,7 +45,8 @@
 					"platform": "linux"
 				},
 				"sdl2",
-				"pkgconf"
+				"pkgconf",
+				"freetype"
 			]
 		},
 		"steam-libs": {

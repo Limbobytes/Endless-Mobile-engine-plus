@@ -530,7 +530,7 @@ int Font::WidthRawString(const char *str, char after) const
 	const char *it = str;
 	while(it && *it)
 	{
-		const uint32_t codepoint = Utf8::DecodeNextUtf8(it);
+		const uint32_t codepoint = DecodeNextUtf8(it);
 		if(codepoint == U'_')
 			continue;
 		width += GetGlyph(codepoint).advance;
