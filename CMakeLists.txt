@@ -86,6 +86,13 @@ find_package(SDL2 CONFIG REQUIRED)
 find_package(PNG REQUIRED)
 find_package(JPEG REQUIRED)
 find_package(libavif REQUIRED)
+# FreeType, for rendering text from TTF fonts.
+if(ES_USE_VCPKG)
+	find_package(Freetype REQUIRED)
+else()
+	find_package(PkgConfig REQUIRED)
+	pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
+endif()
 if(NOT APPLE)
 	find_package(GLEW REQUIRED)
 endif()
@@ -186,7 +193,8 @@ endif()
 
 # Link with the general libraries.
 target_link_libraries(ExternalLibraries INTERFACE SDL2::SDL2 PNG::PNG JPEG::JPEG avif
-	OpenAL::OpenAL ${MINIZIP_LIBRARIES} FLAC::FLAC++ "$<IF:$<CONFIG:Debug>,${LIBMAD_LIB_DEBUG},${LIBMAD_LIB_RELEASE}>")
+	OpenAL::OpenAL ${MINIZIP_LIBRARIES} FLAC::FLAC++ "$<IF:$<CONFIG:Debug>,${LIBMAD_LIB_DEBUG},${LIBMAD_LIB_RELEASE}>"
+	$<IF:$<BOOL:${ES_USE_VCPKG}>,Freetype::Freetype,PkgConfig::FREETYPE>)
 
 # Link the needed OS-specific dependencies, if any.
 if(WIN32)

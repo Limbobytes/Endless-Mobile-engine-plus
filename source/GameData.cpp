@@ -312,7 +312,7 @@ void GameData::LoadShaders()
 	// Text is rendered from the engine's built-in TTF fonts: the priority font,
 	// the base font, and system fonts as a last resort. Font selection lives in
 	// preferences.txt and applies after a restart.
-	const vector<filesystem::path> fontChain = FontRegistry::BuildFontChain();
+	const vector<FontSource> fontChain = FontRegistry::BuildFontChain();
 	FontSet::Add(fontChain, Font::SIZE_14);
 	FontSet::Add(fontChain, Font::SIZE_18);
 

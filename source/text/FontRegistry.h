@@ -15,7 +15,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include <filesystem>
+#include "Font.h"
+
 #include <string>
 #include <vector>
 
@@ -35,5 +36,5 @@ public:
 	// The full font chain used for rendering: the selected priority font, the
 	// selected base font, and the system fonts as a last resort. Glyphs are
 	// rendered by the first font in the chain that provides them.
-	static std::vector<std::filesystem::path> BuildFontChain();
+	static std::vector<FontSource> BuildFontChain();
 };

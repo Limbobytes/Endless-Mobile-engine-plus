@@ -15,25 +15,16 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 // scale maps pixel coordinates to GL coordinates (-1 to 1).
 uniform vec2 scale;
-// The (x, y) coordinates of the top left corner of the quad.
-uniform vec2 position;
-// The size of the quad in pixels.
-uniform vec2 size;
-// The glyph rect in the font's texture atlas, in pixels: x, y, width, height.
-uniform vec4 uv;
-// The dimensions of the font's texture atlas, in pixels.
-uniform vec2 atlasSize;
 
-// Inputs from the VBO.
+// Inputs from the VBO: a batch of glyph quads, two triangles per glyph.
 in vec2 vert;
-in vec2 corner;
+in vec2 texCoordIn;
 
 // Output to the fragment shader.
 out vec2 texCoord;
 
-// Draw a single glyph quad, taken from the font's texture atlas.
+// Pass through the vertex position and the texture coordinate.
 void main() {
-	texCoord = (uv.xy + corner * uv.zw) / atlasSize;
-	vec2 pos = position + vert * size;
-	gl_Position = vec4(pos.x * scale.x, pos.y * scale.y, 0.f, 1.f);
+	texCoord = texCoordIn;
+	gl_Position = vec4(vert * scale, 0.f, 1.f);
 }

@@ -119,6 +119,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/DamageProfile.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DataFile.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DataNode.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/DataPackages.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/DataWriter.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Date.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Depreciation.cpp
@@ -159,6 +160,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/GamepadCursor.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/GamepadPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/GamerulesPanel.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/GameDataPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/GameVersion.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Gesture.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Government.cpp
@@ -280,9 +282,11 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/text/Clipboard.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/DisplayText.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/Font.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/text/FontRegistry.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/FontSet.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/Format.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/Table.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/text/TextureAtlas.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/Utf8.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/WrappedText.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/TextArea.cpp

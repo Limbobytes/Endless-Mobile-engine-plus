@@ -83,6 +83,8 @@ target_sources(EndlessSkyLib PRIVATE
 	DataFile.h
 	DataNode.cpp
 	DataNode.h
+	DataPackages.cpp
+	DataPackages.h
 	DataWriter.cpp
 	DataWriter.h
 	Date.cpp
@@ -157,6 +159,8 @@ target_sources(EndlessSkyLib PRIVATE
 	Gamerules.h
 	GamerulesPanel.cpp
 	GamerulesPanel.h
+	GameDataPanel.cpp
+	GameDataPanel.h
 	GameVersion.cpp
 	GameVersion.h
 	GameWindow.cpp
@@ -480,13 +484,18 @@ target_sources(EndlessSkyLib PRIVATE
 	text/DisplayText.h
 	text/Font.cpp
 	text/Font.h
+	text/FontRegistry.cpp
+	text/FontRegistry.h
 	text/FontSet.cpp
 	text/FontSet.h
 	text/Format.cpp
 	text/Format.h
+	text/GlyphCache.h
 	text/Layout.h
 	text/Table.cpp
 	text/Table.h
+	text/TextureAtlas.cpp
+	text/TextureAtlas.h
 	text/Truncate.h
 	text/Utf8.cpp
 	text/Utf8.h

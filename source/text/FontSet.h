@@ -15,20 +15,18 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include <filesystem>
-#include <vector>
+#include "Font.h"
 
-class Font;
+#include <vector>
 
 
 
 // Class for getting the Font object for a given point size. Each font set
-// holds a chain of font files, in priority order: the first font that
-// provides a glyph is used to render it, so e.g. a Latin priority font can be
-// combined with a CJK-capable base font. Right now only point sizes 14 and 18
-// exist.
+// holds a chain of font files in priority order: the first font that provides
+// a glyph is used to render it, so e.g. a Latin priority font can be combined
+// with a CJK-capable base font. Right now only point sizes 14 and 18 exist.
 class FontSet {
 public:
-	static void Add(const std::vector<std::filesystem::path> &faces, int size);
+	static void Add(const std::vector<FontSource> &faces, int size);
 	static const Font &Get(int size);
 };

@@ -15,9 +15,15 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
-#include "../opengl.h"
+#include "../shader/Shader.h"
 
-#include <cstdint>
+#include "../opengl.h"
+#include "GlyphCache.h"
+#include "TextureAtlas.h"
+
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -30,31 +36,39 @@ class Point;
 
 
 
+// A font file to load, optionally selecting a face inside a font collection.
+struct FontSource {
+	std::filesystem::path path;
+	int faceIndex = 0;
+
+	FontSource() = default;
+	FontSource(std::filesystem::path path, int faceIndex = 0)
+		: path(std::move(path)), faceIndex(faceIndex) {}
+};
+
+
+
 // Class for drawing text with TrueType (and other) font files, rendered
-// through SDL_ttf. Each Font holds a chain of fonts in priority order: the
+// through FreeType. Each Font holds a chain of fonts in priority order: the
 // first font that provides a given glyph is used to render it, so a Latin
 // "priority" font can be combined with a CJK-capable "base" font and system
-// fonts as a last resort. Glyphs are uploaded to a per-font texture atlas on
-// demand and cached for later draws.
+// fonts as a last resort. Glyphs are uploaded to a shared single-channel
+// texture atlas and drawn as one batched buffer of quads per string, with a
+// single upload and a single draw call.
 //
 // The public API matches the previously used bitmap font so that all existing
 // draw code is unaffected. Only plain BMP code points (up to U+FFFF) are
-// supported, which is the limitation of SDL_ttf's glyph lookup.
+// supported, which is the limitation of FreeType's char lookup.
 class Font {
 public:
-	// The pixel em size to use for each supported point size, and the height
-	// the height in pixels. The heights match the old bitmap font cells so
-	// that existing layouts (line spacing, boxes) are unchanged.
+	// The supported point sizes.
 	static constexpr int SIZE_14 = 14;
 	static constexpr int SIZE_18 = 18;
 
 public:
 	Font() noexcept = default;
-	// A single font file, or a chain of fonts in priority order (priority
-	// font first, base font next, system fonts last).
-	Font(const std::vector<std::filesystem::path> &faces, int size);
 
-	void Load(const std::vector<std::filesystem::path> &faces, int size);
+	void Load(const std::vector<FontSource> &faces, int size);
 
 	// Draw a text string, subject to the given layout and truncation strategy.
 	void Draw(const DisplayText &text, const Point &point, const Color &color) const;
@@ -65,6 +79,8 @@ public:
 
 	// Determine the string's width, without considering formatting.
 	int Width(const std::string &str, char after = ' ') const;
+	// Determine the width of a substring.
+	int Width(const char *str, size_t length, char after = ' ') const;
 	// Get the width of the text while accounting for the desired layout and truncation strategy.
 	int FormattedWidth(const DisplayText &text, char after = ' ') const;
 
@@ -76,71 +92,22 @@ public:
 
 
 private:
-	// A placed glyph in a font's texture atlas.
-	struct Glyph final {
-		bool measured = false; // Whether metrics have been loaded.
-		bool rendered = false; // Whether the glyph is present in the atlas.
-		bool hasInk = false; // Whether the glyph draws anything (it may be invisible, e.g. a space).
-
-		// Metrics, in pixels.
-		int minx = 0;
-		int maxx = 0;
-		int miny = 0;
-		int maxy = 0;
-		int advance = 0;
-
-		// Atlas placement, in pixels.
-		int x = 0;
-		int y = 0;
-		int w = 0;
-		int h = 0;
+	// A loaded font file: the font data kept alive for the FreeType face, since
+	// fonts are read into memory (which also works for Android assets).
+	struct FontFace {
+		std::vector<unsigned char> data;
+		FT_Face face = nullptr;
 	};
 
-	// A single loaded font file, with its glyph cache and atlas texture.
-	struct FontFace final {
-		FontFace() noexcept = default;
-		FontFace(FontFace &&other) noexcept;
-		FontFace &operator=(FontFace &&other) noexcept;
-		FontFace(const FontFace &) = delete;
-		FontFace &operator=(const FontFace &) = delete;
-		~FontFace();
+	// Returns the metrics and atlas placement of a glyph, rendering it on first
+	// use. Returns an empty glyph if no font provides the code point.
+	const GlyphCache &GetGlyph(std::uint32_t codepoint) const;
 
-		std::filesystem::path path;
-		void *font = nullptr; // A TTF_Font*, kept opaque to avoid header dependencies.
-		GLuint texture = 0;
-
-		std::unordered_map<std::uint32_t, Glyph> glyphs;
-
-		// Atlas bookkeeping: shelf-packing state and the atlas size.
-		int atlasWidth = 0;
-		int atlasHeight = 0;
-		int penX = 0;
-		int penY = 0;
-		int shelfHeight = 0;
-
-		int ascent = 0;
-		int spaceAdvance = 0;
-	};
-
-	// Loads the metrics of a glyph (rendering not included).
-	const Glyph &MeasureGlyph(FontFace &face, std::uint32_t codepoint) const;
-	// Returns a glyph that is present in the face's atlas.
-	const Glyph &RenderGlyph(FontFace &face, std::uint32_t codepoint) const;
-	// Uploads a glyph to the face's atlas. Returns false if the glyph cannot be rendered.
-	bool UploadGlyph(FontFace &face, std::uint32_t codepoint, Glyph &glyph) const;
-	// Allocates atlas space for a glyph of the given size, growing the atlas if needed.
-	bool ReserveAtlasSlot(FontFace &face, int width, int height, int &outX, int &outY) const;
-	// Doubles the face's atlas, clearing and lazily repopulating all cached glyphs.
-	void GrowAtlas(FontFace &face) const;
-
-	// Returns the first face that provides the given glyph, or nullptr.
-	FontFace *FaceForCodepoint(std::uint32_t codepoint) const;
-	// Renders nothing, for a codepoint no face can provide.
-	const Glyph &MissingGlyph(std::uint32_t codepoint) const;
-	// Substitutes typographic quotes, matching the original bitmap font behavior.
-	static std::uint32_t SubstituteCodepoint(std::uint32_t codepoint, bool isAfterSpace) noexcept;
+	// Renders a glyph from a face and places it in the atlas.
+	GlyphCache RenderGlyph(const FontFace &face, std::uint32_t codepoint) const;
 
 	void SetUpShader() const;
+
 	int WidthRawString(const char *str, char after) const;
 
 	std::string TruncateText(const DisplayText &text, int &width) const;
@@ -153,18 +120,31 @@ private:
 
 
 private:
-	// The faces, in priority order. Faces that failed to load are skipped.
-	// Marked mutable because glyph rendering modifies per-face caches.
-	mutable std::vector<FontFace> faces;
-	std::uint32_t pixelSize = 16;
+	// The faces, in priority order.
+	std::vector<FontFace> faces;
+	// The glyph cache, per code point.
+	mutable std::unordered_map<std::uint32_t, GlyphCache> cache;
+	// The shared texture atlas: all faces place their glyphs in it, so mixed-
+	// font strings need only one texture binding.
+	mutable std::unique_ptr<TextureAtlas> atlas;
+
+	// Glyphs are rendered at renderScale times the logical size, for crisper
+	// text after bilinear downsampling.
+	int renderScale = 2;
+
 	int height = 0;
-	int space = 0;
-	// The baseline offset, in pixels from the top of the line.
-	int baseline = 0;
+	int ascender = 0;
+	float space = 0.f;
 
 	mutable const Shader *shader = nullptr;
-	mutable GLuint currentTexture = 0;
 	mutable int screenWidth = 0;
 	mutable int screenHeight = 0;
 	mutable GLfloat scale[2]{0.f, 0.f};
+	mutable bool atlasFullWarned = false;
+
+	// The texture atlas dimensions. A 4096x4096 single-channel atlas holds
+	// well over ten thousand glyphs, which covers full CJK coverage with room
+	// to spare.
+	static constexpr int ATLAS_WIDTH = 4096;
+	static constexpr int ATLAS_HEIGHT = 4096;
 };

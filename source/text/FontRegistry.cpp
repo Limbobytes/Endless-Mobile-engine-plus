@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../DataFile.h"
 #include "../DataNode.h"
 #include "../Files.h"
+#include "../Logger.h"
 #include "../Preferences.h"
 
 #include <algorithm>
@@ -65,31 +66,96 @@ namespace {
 		return entries;
 	}
 
-	// Fonts installed on the system, used as a last resort. Android ships a
-	// complete set of fonts covering most scripts.
-	const vector<string> &SystemFontCandidates()
+	// Parses an XML attribute value out of a tag, e.g. the "3" of index="3".
+	string XmlAttribute(const string &tag, const string &name)
 	{
-		static const vector<string> candidates = {
+		const string key = name + "=\"";
+		size_t pos = tag.find(key);
+		if(pos == string::npos)
+			return string();
+		pos += key.size();
+		size_t end = tag.find('"', pos);
+		if(end == string::npos)
+			return string();
+		return tag.substr(pos, end - pos);
+	}
+
+	// Parses the Android system font configuration: the font families that the
+	// platform's font fallback chain is built from, e.g. the fonts inside a
+	// Noto collection. Returns the fonts relative to /system/fonts, with the
+	// face index inside each font collection.
+	vector<FontSource> ParseSystemFontsXml(const string &xml)
+	{
+		vector<FontSource> sources;
+		const string prefix = "/system/fonts/";
+
+		size_t pos = 0;
+		while(pos < xml.size())
+		{
+			const size_t start = xml.find("<font", pos);
+			if(start == string::npos)
+				break;
+			size_t end = xml.find("</font>", start);
+			if(end == string::npos)
+				break;
+
+			const string tag = xml.substr(start, end - start);
+			const string file = tag.substr(tag.find('>') + 1);
+			if(!file.empty() && file.find('/') == string::npos)
+			{
+				const string index = XmlAttribute(tag, "index");
+				FontSource source;
+				source.path = prefix + file;
+				source.faceIndex = index.empty() ? 0 : atoi(index.c_str());
+				if(std::find_if(sources.begin(), sources.end(), [&source](const FontSource &other)
+				{
+					return other.path == source.path && other.faceIndex == source.faceIndex;
+				}) == sources.end())
+					sources.push_back(std::move(source));
+			}
+			pos = end;
+		}
+
+		return sources;
+	}
+
+	// The system fonts to fall back to. On Android the real font chain is
+	// parsed from the platform's font configuration, which knows the correct
+	// face inside each font collection; if it cannot be read (the platform may
+	// restrict access to it), a small hardcoded list is used instead.
+	vector<FontSource> SystemFonts()
+	{
+#if defined(__ANDROID__) || defined(__linux__)
+		const string xml = Files::Read("/system/etc/fonts.xml");
+		if(!xml.empty())
+		{
+			vector<FontSource> sources = ParseSystemFontsXml(xml);
+			if(!sources.empty())
+				return sources;
+		}
+#endif
+
+		static const vector<FontSource> candidates = {
 #ifdef __ANDROID__
-			"/system/fonts/DroidSansFallbackFull.ttf",
-			"/system/fonts/NotoSansCJK-Regular.ttc",
-			"/system/fonts/NotoSansThai-Regular.ttf",
-			"/system/fonts/NotoSansArabic-Regular.ttf",
-			"/system/fonts/NotoSansDevanagari-Regular.ttf",
-			"/system/fonts/NotoSansHebrew-Regular.ttf"
+			{"/system/fonts/DroidSansFallbackFull.ttf", 0},
+			{"/system/fonts/NotoSansCJK-Regular.ttc", 0},
+			{"/system/fonts/NotoSansThai-Regular.ttf", 0},
+			{"/system/fonts/NotoSansArabic-Regular.ttf", 0},
+			{"/system/fonts/NotoSansDevanagari-Regular.ttf", 0},
+			{"/system/fonts/NotoSansHebrew-Regular.ttf", 0}
 #endif
 		};
 		return candidates;
 	}
 
 	// The registered font file with the given name (without extension), or an
-	// empty path.
-	filesystem::path FindRegisteredFont(const string &name)
+	// empty source.
+	FontSource FindRegisteredFont(const string &name)
 	{
 		for(const auto &entry : Entries())
 			if(entry.stem == name)
-				return entry.path;
-		return filesystem::path();
+				return FontSource(entry.path, 0);
+		return FontSource();
 	}
 }
 
@@ -108,32 +174,30 @@ vector<string> FontRegistry::FontNames(const string &category)
 
 
 
-vector<filesystem::path> FontRegistry::BuildFontChain()
+vector<FontSource> FontRegistry::BuildFontChain()
 {
-	vector<filesystem::path> chain;
+	vector<FontSource> chain;
 
-	auto addRegistered = [&chain](const string &name)
+	// Only fonts that actually exist are added, so the chain degrades
+	// gracefully.
+	const auto appendIfExists = [](vector<FontSource> &chain, const FontSource &source)
 	{
-		filesystem::path path = FindRegisteredFont(name);
-		if(!path.empty() && std::find(chain.begin(), chain.end(), path) == chain.end())
-			chain.push_back(std::move(path));
+		if(!source.path.empty() && Files::Exists(source.path)
+			&& std::find(chain.begin(), chain.end(), source) == chain.end())
+			chain.push_back(source);
 	};
 
-	addRegistered(Preferences::PriorityFont());
-	addRegistered(Preferences::BaseFont());
+	appendIfExists(chain, FindRegisteredFont(Preferences::PriorityFont()));
+	appendIfExists(chain, FindRegisteredFont(Preferences::BaseFont()));
 	if(chain.empty())
 	{
 		// The configured fonts are unavailable: fall back to the defaults.
-		addRegistered("Ubuntu-Regular");
-		addRegistered("DroidSansFallback");
+		appendIfExists(chain, FontSource(FontsDirectory() / "Ubuntu-Regular.ttf", 0));
+		appendIfExists(chain, FontSource(FontsDirectory() / "DroidSansFallback.ttf", 0));
 	}
 
-	for(const string &candidate : SystemFontCandidates())
-	{
-		filesystem::path path(candidate);
-		if(Files::Exists(path))
-			chain.push_back(std::move(path));
-	}
+	for(const FontSource &source : SystemFonts())
+		appendIfExists(chain, source);
 
 	return chain;
 }

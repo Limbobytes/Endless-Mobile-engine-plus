@@ -27,7 +27,7 @@ namespace {
 
 
 
-void FontSet::Add(const vector<filesystem::path> &faces, int size)
+void FontSet::Add(const vector<FontSource> &faces, int size)
 {
 	if(!fonts.contains(size))
 		fonts[size].Load(faces, size);
