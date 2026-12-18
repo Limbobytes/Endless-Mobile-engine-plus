@@ -109,6 +109,8 @@ namespace {
 	// the base font, then a system font.
 	const string BASE_FONT_SETTING = "Base font";
 	const string PRIORITY_FONT_SETTING = "Priority font";
+	// The built-in High DPI graphics plugin.
+	const string HIGH_DPI_GRAPHICS = "High DPI graphics";
 #ifdef _WIN32
 	const string TITLE_BAR_THEME = "Title bar theme";
 	const string WINDOW_ROUNDING = "Window rounding";
@@ -950,6 +952,7 @@ void PreferencesPanel::DrawSettings()
 		"Graphics",
 		CAMERA_ACCELERATION,
 		"Render motion blur",
+		HIGH_DPI_GRAPHICS,
 		"Draw background haze",
 		"Draw starfield",
 		"Fixed starfield zoom",
@@ -1593,6 +1596,11 @@ void PreferencesPanel::HandleSettingsString(const string &str, Point cursorPosit
 	}
 	else if(str == BOARDING_PRIORITY)
 		Preferences::ToggleBoarding();
+	else if(str == HIGH_DPI_GRAPHICS)
+	{
+		Preferences::Set(HIGH_DPI_GRAPHICS, !Preferences::Has(HIGH_DPI_GRAPHICS));
+		GetUI().Push(DialogPanel::Info("The High DPI graphics change after the game is restarted."));
+	}
 	else if(str == BACKGROUND_PARALLAX)
 		Preferences::ToggleParallax();
 	else if(str == EXTENDED_JUMP_EFFECTS)
