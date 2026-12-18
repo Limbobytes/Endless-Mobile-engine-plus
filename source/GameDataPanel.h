@@ -37,8 +37,9 @@ class RenderBuffer;
 // newer engines. The active package takes effect after the game is restarted.
 //
 // The panel reuses the layout and interaction style of the gamerules and
-// plugins panels: the first list row is the engine-only content, and exactly
-// one package is checked as active.
+// plugins panels. It lists only the data packages the player imported; the
+// engine's own interface data is always loaded underneath them and is not
+// shown as a package.
 class GameDataPanel : public Panel {
 public:
 	GameDataPanel();

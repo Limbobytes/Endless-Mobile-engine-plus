@@ -10,7 +10,7 @@ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License along with
-this program. if not, see <https://www.gnu.org/licenses/>.
+this program. If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "GameDataPanel.h"
@@ -22,7 +22,6 @@ this program. if not, see <https://www.gnu.org/licenses/>.
 #include "text/Font.h"
 #include "text/FontSet.h"
 #include "Files.h"
-#include "text/Format.h"
 #include "GameData.h"
 #include "Information.h"
 #include "Interface.h"
@@ -44,8 +43,6 @@ using namespace std;
 namespace {
 	// The row height of the package list, in pixels.
 	constexpr int ROW_HEIGHT = 20;
-	// The pseudo-package representing the engine-only content.
-	const string ENGINE_CONTENT = "";
 }
 
 
@@ -115,33 +112,6 @@ void GameDataPanel::DrawPackages()
 
 	const auto &packages = DataPackages::List();
 
-	// The first row is always the engine-only content.
-	{
-		const bool isSelected = selectedPackage == ENGINE_CONTENT;
-		packageZones.emplace_back(listBox.Center() + table.GetCenterPoint(), table.GetRowSize(), ENGINE_CONTENT);
-		if(isSelected || ENGINE_CONTENT == hoverItem)
-			table.DrawHighlight(back);
-
-		const Sprite *sprite = box[activePackage.empty()];
-		const Point topLeft = table.GetRowBounds().TopLeft() - Point(sprite->Width(), 0.);
-		Rectangle spriteBounds = Rectangle::FromCorner(topLeft, Point(sprite->Width(), sprite->Height()));
-		SpriteShader::Draw(sprite, spriteBounds.Center());
-
-		Rectangle zoneBounds = spriteBounds + listBox.Center();
-		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
-			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
-		if(displayed)
-			AddZone(zoneBounds, [this]()
-			{
-				selectedPackage = ENGINE_CONTENT;
-				Refresh();
-			});
-		if(isSelected)
-			table.Draw("Engine-only content", bright);
-		else
-			table.Draw("Engine-only content", medium);
-	}
-
 	for(const auto &package : packages)
 	{
 		const string &name = package.name;
@@ -174,6 +144,13 @@ void GameDataPanel::DrawPackages()
 			table.Draw(text, bright);
 		else
 			table.Draw(text, medium);
+	}
+
+	if(packages.empty())
+	{
+		// No packages imported yet: explain where to get them.
+		table.Draw("(No data packages imported. Place data package folders or .zip "
+			"archives in the game data folder, then restart the game.)", medium);
 	}
 
 	// Return to drawing on the screen.
@@ -301,7 +278,7 @@ void GameDataPanel::RenderDescription()
 	// Compose the description text.
 	const auto &packages = DataPackages::List();
 	const DataPackages::Package *package = nullptr;
-	if(selectedPackage != ENGINE_CONTENT)
+	if(!selectedPackage.empty())
 		for(const auto &candidate : packages)
 			if(candidate.name == selectedPackage)
 			{
@@ -324,10 +301,9 @@ void GameDataPanel::RenderDescription()
 	}
 	else
 	{
-		text = "Engine-only content\n";
-		text += "Version: " + DataPackages::SupportedDataVersion() + " (engine)\n";
-		text += "Path: " + Files::Resources().string() + "\n";
-		text += "Status: " + string(activePackage.empty() ? "active" : "not active") + "\n";
+		text = "No data package selected.\n";
+		text += "The engine only carries the interface data it needs to start. "
+			"Import a game data package to play.\n";
 	}
 
 	// The import instructions are always shown at the end.
@@ -359,6 +335,8 @@ void GameDataPanel::RenderDescription()
 
 void GameDataPanel::ActivateSelection()
 {
+	if(selectedPackage.empty())
+		return;
 	if(selectedPackage == activePackage)
 	{
 		needsRestart = false;
@@ -375,7 +353,7 @@ void GameDataPanel::ActivateSelection()
 
 void GameDataPanel::DeleteSelection()
 {
-	if(selectedPackage == ENGINE_CONTENT)
+	if(selectedPackage.empty())
 		return;
 
 	const string name = selectedPackage;
@@ -383,14 +361,15 @@ void GameDataPanel::DeleteSelection()
 	if(!package)
 		return;
 
-	DataPackages::Delete(name);
-	if(activePackage == name)
+	const string displayName = package->displayName;
+	if(package->isActive)
 		activePackage.clear();
 
-	selectedPackage = ENGINE_CONTENT;
+	DataPackages::Delete(name);
+	selectedPackage.clear();
 	Refresh();
 
-	GetUI().Push(DialogPanel::Info("Deleted the game data package \"" + package->displayName + "\"."));
+	GetUI().Push(DialogPanel::Info("Deleted the game data package \"" + displayName + "\"."));
 }
 
 
@@ -405,17 +384,20 @@ void GameDataPanel::OpenFolder() const
 void GameDataPanel::MoveSelection(int offset)
 {
 	int count = static_cast<int>(DataPackages::List().size());
+	if(count == 0)
+	{
+		selectedPackage.clear();
+		Refresh();
+		return;
+	}
+
 	int index = selectedIndex + offset;
 	if(index < 0)
-		index = count;
-	else if(index > count)
+		index = count - 1;
+	else if(index >= count)
 		index = 0;
 
-	if(index == 0)
-		selectedPackage = ENGINE_CONTENT;
-	else
-		selectedPackage = DataPackages::List()[index - 1].name;
-
+	selectedPackage = DataPackages::List()[index].name;
 	Refresh();
 }
 
@@ -426,22 +408,22 @@ void GameDataPanel::Refresh()
 	int count = static_cast<int>(DataPackages::List().size());
 
 	// Re-clamp the selection after the package list changed.
-	if(selectedPackage != ENGINE_CONTENT && !DataPackages::Find(selectedPackage))
-		selectedPackage = ENGINE_CONTENT;
+	if(!selectedPackage.empty() && !DataPackages::Find(selectedPackage))
+		selectedPackage.clear();
 
 	selectedIndex = 0;
-	bool found = selectedPackage == ENGINE_CONTENT;
+	bool found = selectedPackage.empty();
 	if(!found)
 		for(int i = 0; i < count; ++i)
 			if(DataPackages::List()[i].name == selectedPackage)
 			{
-				selectedIndex = i + 1;
+				selectedIndex = i;
 				found = true;
 				break;
 			}
 	if(!found)
-		selectedPackage = ENGINE_CONTENT;
+		selectedPackage.clear();
 
-	listScroll.SetMaxValue(max(0, (count + 1) * ROW_HEIGHT - static_cast<int>(listBox.Height())));
+	listScroll.SetMaxValue(max(0, count * ROW_HEIGHT - static_cast<int>(listBox.Height())));
 	RenderDescription();
 }

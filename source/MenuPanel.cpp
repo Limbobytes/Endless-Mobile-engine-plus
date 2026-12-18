@@ -17,6 +17,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "audio/Audio.h"
 #include "Command.h"
+#include "DataPackages.h"
+#include "DialogPanel.h"
 #include "Files.h"
 #include "GameDataPanel.h"
 #include "text/Font.h"
@@ -204,14 +206,31 @@ void MenuPanel::Draw()
 
 bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
+	// Entering the game requires an active game data package: the engine only
+	// carries the interface data it needs to boot on its own.
+	const auto requireDataPackage = [&]() -> bool
+	{
+		if(DataPackages::Active())
+			return true;
+		GetUI().Push(DialogPanel::Info(
+			"No game data package is active. The game engine only carries the "
+			"interface data it needs to start. Import and activate a game data "
+			"package first (main menu, \"Game Data...\")."));
+		return false;
+	};
+
 	if(player.IsLoaded() && (key == 'e' || command.Has(Command::MENU) || key == SDLK_AC_BACK))
 	{
+		if(!requireDataPackage())
+			return true;
 		gamePanels.CanSave(true);
 		GetUI().PopThrough(this);
 		return true;
 	}
 	else if(key == 'r' && player.IsLoaded() && player.IsDead())
 	{
+		if(!requireDataPackage())
+			return true;
 		// First, make sure the previous MainPanel has been deleted.
 		gamePanels.Reset();
 		gamePanels.CanSave(true);
@@ -233,6 +252,8 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		GetUI().Push(new LoadPanel(player, gamePanels));
 	else if(key == 'n' && !player.IsLoaded())
 	{
+		if(!requireDataPackage())
+			return true;
 		// If no player is loaded, the "Enter Ship" button becomes "New Pilot."
 		// Request that the player chooses a start scenario.
 		// StartConditionsPanel also handles the case where there's no scenarios.
