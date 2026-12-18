@@ -444,6 +444,10 @@ void Font::DrawAliased(const string &str, double x, double y, const Color &color
 		if(OpenGL::HasVaoSupport())
 		{
 			glBindVertexArray(vao);
+			// The buffer to upload to is the one bound to GL_ARRAY_BUFFER, which
+			// is context state (not part of the VAO), so it must be bound here
+			// again, every draw: other drawing code may have rebound it.
+			glBindBuffer(GL_ARRAY_BUFFER, vbo);
 			glEnableVertexAttribArray(vertAttrib);
 			glVertexAttribPointer(vertAttrib, 2, GL_FLOAT, GL_FALSE, stride, nullptr);
 			glEnableVertexAttribArray(texCoordAttrib);
