@@ -109,8 +109,6 @@ namespace {
 	// the base font, then a system font.
 	const string BASE_FONT_SETTING = "Base font";
 	const string PRIORITY_FONT_SETTING = "Priority font";
-	// The built-in High DPI graphics plugin.
-	const string HIGH_DPI_GRAPHICS = "High DPI graphics";
 #ifdef _WIN32
 	const string TITLE_BAR_THEME = "Title bar theme";
 	const string WINDOW_ROUNDING = "Window rounding";
@@ -327,9 +325,14 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		auto plugin = Plugins::Get().Find(selectedPlugin);
 		if(plugin)
 		{
+			// Built-in plugins, shipped with the engine in the global plugin
+			// folder, cannot be deleted. They can only be turned off here.
 			const std::string plugin_path = plugin->path;
-			SDL_Log("Removing plugin %s", plugin->path.c_str());
-			if (Files::RmDir(plugin_path))
+			const bool isUserPlugin = plugin_path.rfind(Files::UserPlugins().string(), 0) == 0;
+			if(!isUserPlugin)
+				GetUI().Push(DialogPanel::Info("\"" + plugin->name + "\" is built into the engine and cannot be deleted. "
+					"It can be turned off in this list instead."));
+			else if (Files::RmDir(plugin_path))
 			{
 				GetUI().Push(DialogPanel::CallFunctionIfOk(&GetUI(), &UI::Quit, "Plugin removed. Endless Sky needs to be restarted."));
 			}
@@ -952,7 +955,6 @@ void PreferencesPanel::DrawSettings()
 		"Graphics",
 		CAMERA_ACCELERATION,
 		"Render motion blur",
-		HIGH_DPI_GRAPHICS,
 		"Draw background haze",
 		"Draw starfield",
 		"Fixed starfield zoom",
@@ -1596,11 +1598,6 @@ void PreferencesPanel::HandleSettingsString(const string &str, Point cursorPosit
 	}
 	else if(str == BOARDING_PRIORITY)
 		Preferences::ToggleBoarding();
-	else if(str == HIGH_DPI_GRAPHICS)
-	{
-		Preferences::Set(HIGH_DPI_GRAPHICS, !Preferences::Has(HIGH_DPI_GRAPHICS));
-		GetUI().Push(DialogPanel::Info("The High DPI graphics change after the game is restarted."));
-	}
 	else if(str == BACKGROUND_PARALLAX)
 		Preferences::ToggleParallax();
 	else if(str == EXTENDED_JUMP_EFFECTS)

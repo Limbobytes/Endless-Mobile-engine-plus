@@ -151,17 +151,7 @@ namespace {
 		}
 	}
 
-	// Whether the given built-in plugin is turned off. Plugins bundled with the
-	// engine (in the global plugin folder) cannot be deleted by the player, but
-	// they can be disabled in the preferences, taking effect after a restart.
-	bool IsBuiltInPluginDisabled(const filesystem::path &path)
-	{
-		static const string HIGH_DPI_PLUGIN = "high dpi";
-		if(path.filename() == HIGH_DPI_PLUGIN)
-			return !Preferences::Has("High DPI graphics");
-		return false;
 	}
-}
 
 
 
@@ -1021,12 +1011,12 @@ void GameData::LoadSources(TaskQueue &queue)
 
 	vector<filesystem::path> globalPlugins = Files::ListDirectories(Files::GlobalPlugins());
 	for(const auto &path : globalPlugins)
-		if(Plugins::IsPlugin(path) && !IsBuiltInPluginDisabled(path))
+		if(Plugins::IsPlugin(path))
 			LoadPlugin(queue, path);
 	// Load unzipped plugins first to give them precedence, then load the zipped plugins.
 	globalPlugins = Files::List(Files::GlobalPlugins());
 	for(const auto &path : globalPlugins)
-		if(path.extension() == ".zip" && Plugins::IsPlugin(path) && !IsBuiltInPluginDisabled(path))
+		if(path.extension() == ".zip" && Plugins::IsPlugin(path))
 			LoadPlugin(queue, path);
 
 	vector<filesystem::path> localPlugins = Files::ListDirectories(Files::UserPlugins());

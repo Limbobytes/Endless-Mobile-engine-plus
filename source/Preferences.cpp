@@ -237,8 +237,6 @@ void Preferences::Load()
 	settings["Show asteroid scanner overlay"] = true;
 	settings["Draw background haze"] = true;
 	settings["Draw starfield"] = true;
-	// The engine's built-in plugins, e.g. the High DPI graphics plugin.
-	settings["High DPI graphics"] = true;
 	settings["Animate main menu background"] = true;
 	settings["Texture filtering"] = true;
 	settings["Hide unexplored map regions"] = true;
