@@ -16,7 +16,6 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "PreferencesPanel.h"
 
 #include "GamepadPanel.h"
-#include "GameDataPanel.h"
 #include "text/Alignment.h"
 #include "audio/Audio.h"
 #include "Color.h"
@@ -305,9 +304,6 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		Resize();
 		controlTypeDropdown->SetVisible(page == 'c');
 	}
-	else if(page == 'p' && key == 'd')
-		// Manage the imported game data packages.
-		GetUI().Push(new GameDataPanel());
 #ifdef __ANDROID__
 	else if (page == 'p' && key == 'i')
 	{

@@ -62,6 +62,9 @@ public:
 	// Unzip any data package archives placed in the game data directory.
 	static void ImportArchives();
 
+	// Delete the data package with the given name, and deselect it if active.
+	static void Delete(const std::string &name);
+
 	// The package with the given name, or nullptr.
 	static const Package *Find(const std::string &name);
 

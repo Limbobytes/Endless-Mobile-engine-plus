@@ -202,6 +202,20 @@ const vector<DataPackages::Package> &DataPackages::List()
 
 
 
+void DataPackages::Delete(const string &name)
+{
+	const Package *package = Find(name);
+	if(!package)
+		return;
+
+	if(package->isActive)
+		Preferences::SetGameDataPackage(string());
+
+	Files::RmDir(package->path);
+}
+
+
+
 const DataPackages::Package *DataPackages::Find(const string &name)
 {
 	for(const auto &package : List())

@@ -10,7 +10,7 @@ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License along with
-this program. If not, see <https://www.gnu.org/licenses/>.
+this program. if not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "GameDataPanel.h"
@@ -19,32 +19,31 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Command.h"
 #include "DataPackages.h"
 #include "DialogPanel.h"
-#include "text/Alignment.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
 #include "Files.h"
+#include "text/Format.h"
 #include "GameData.h"
-#include "Point.h"
+#include "Information.h"
+#include "Interface.h"
 #include "Preferences.h"
-#include "Rectangle.h"
+#include "RenderBuffer.h"
 #include "Screen.h"
-#include "shader/FillShader.h"
+#include "ScrollVar.h"
+#include "image/Sprite.h"
+#include "image/SpriteSet.h"
+#include "shader/PointerShader.h"
+#include "shader/SpriteShader.h"
 #include "shader/StarField.h"
+#include "text/Table.h"
+#include "text/Truncate.h"
 #include "UI.h"
-
-#include "opengl.h"
-
-#include <SDL2/SDL.h>
 
 using namespace std;
 
 namespace {
-	// Layout of the panel, in pixels relative to the center of the screen.
-	constexpr int LIST_WIDTH = 320;
+	// The row height of the package list, in pixels.
 	constexpr int ROW_HEIGHT = 20;
-	constexpr int LIST_TOP = -160;
-	constexpr int LIST_BOTTOM = 150;
-
 	// The pseudo-package representing the engine-only content.
 	const string ENGINE_CONTENT = "";
 }
@@ -53,6 +52,14 @@ namespace {
 
 GameDataPanel::GameDataPanel()
 {
+	ui = GameData::Interfaces().Get("game data");
+	listBox = ui->GetBox("package list");
+	descriptionBox = ui->GetBox("package description");
+
+	listScroll.SetDisplaySize(listBox.Height());
+	descriptionScroll.SetDisplaySize(descriptionBox.Height());
+	listClip = make_unique<RenderBuffer>(listBox.Dimensions());
+
 	activePackage = Preferences::GameDataPackage();
 	selectedPackage = activePackage;
 	Refresh();
@@ -62,6 +69,8 @@ GameDataPanel::GameDataPanel()
 
 void GameDataPanel::Step()
 {
+	listScroll.Step();
+	descriptionScroll.Step();
 }
 
 
@@ -70,186 +79,325 @@ void GameDataPanel::Draw()
 {
 	glClear(GL_COLOR_BUFFER_BIT);
 	GameData::Background().Draw(Point());
-	DrawBackdrop();
 
-	const Font &font = FontSet::Get(14);
-	aboutText.SetFont(font);
+	Information info;
+	if(needsRestart)
+		info.SetCondition("restart required");
+	GameData::Interfaces().Get("menu background")->Draw(info, this);
+	ui->Draw(info, this);
+
+	packageZones.clear();
+	DrawPackages();
+}
+
+
+
+void GameDataPanel::DrawPackages()
+{
+	const Color &back = *GameData::Colors().Get("faint");
 	const Color &bright = *GameData::Colors().Get("bright");
 	const Color &medium = *GameData::Colors().Get("medium");
-	const Color &dim = *GameData::Colors().Get("dim");
-	const Color &active = *GameData::Colors().Get("panel background selected");
-	const Color warning(1.f, .3f, .3f, 0.f);
 
-	// The package list, on the left.
-	const vector<DataPackages::Package> &packages = DataPackages::List();
-	const DataPackages::Package *selected = nullptr;
+	const Sprite *box[2] = {SpriteSet::Get("ui/unchecked"), SpriteSet::Get("ui/checked")};
+
+	// Redirect drawing to the clipped list buffer.
+	auto target = listClip->SetTarget();
+
+	Table table;
+	table.AddColumn(
+		listClip->Left() + box[0]->Width(),
+		Layout(listBox.Width() - box[0]->Width(), Truncate::MIDDLE)
+	);
+	table.SetUnderline(listClip->Left() + box[0]->Width(), listClip->Right());
+
+	int firstY = listClip->Top();
+	table.DrawAt(Point(0, firstY - static_cast<int>(listScroll.AnimatedValue())));
+
+	const auto &packages = DataPackages::List();
 
 	// The first row is always the engine-only content.
 	{
 		const bool isSelected = selectedPackage == ENGINE_CONTENT;
-		Rectangle row(Point(-LIST_WIDTH, LIST_TOP), Point(-10, LIST_TOP + ROW_HEIGHT));
+		packageZones.emplace_back(listBox.Center() + table.GetCenterPoint(), table.GetRowSize(), ENGINE_CONTENT);
+		if(isSelected || ENGINE_CONTENT == hoverItem)
+			table.DrawHighlight(back);
+
+		const Sprite *sprite = box[activePackage.empty()];
+		const Point topLeft = table.GetRowBounds().TopLeft() - Point(sprite->Width(), 0.);
+		Rectangle spriteBounds = Rectangle::FromCorner(topLeft, Point(sprite->Width(), sprite->Height()));
+		SpriteShader::Draw(sprite, spriteBounds.Center());
+
+		Rectangle zoneBounds = spriteBounds + listBox.Center();
+		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
+			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
+		if(displayed)
+			AddZone(zoneBounds, [this]()
+			{
+				selectedPackage = ENGINE_CONTENT;
+				Refresh();
+			});
 		if(isSelected)
-			FillShader::Fill(row, active);
-		AddZone(row, [this]() { selectedPackage = ENGINE_CONTENT; Refresh(); });
-		font.Draw("Engine-only content", Point(-LIST_WIDTH + 4, LIST_TOP + 3),
-			isSelected ? bright : medium);
-		if(activePackage.empty())
-			font.Draw("active", Point(-LIST_WIDTH + LIST_WIDTH - 40, LIST_TOP + 3), bright);
+			table.Draw("Engine-only content", bright);
+		else
+			table.Draw("Engine-only content", medium);
 	}
 
-	int y = LIST_TOP + ROW_HEIGHT;
 	for(const auto &package : packages)
 	{
-		if(y + ROW_HEIGHT > LIST_BOTTOM)
-			break;
-		const bool isSelected = selectedPackage == package.name;
-		Rectangle row(Point(-LIST_WIDTH, y), Point(-10, y + ROW_HEIGHT));
+		const string &name = package.name;
+		packageZones.emplace_back(listBox.Center() + table.GetCenterPoint(), table.GetRowSize(), name);
+
+		const bool isSelected = (name == selectedPackage);
+		if(isSelected || name == hoverItem)
+			table.DrawHighlight(back);
+
+		const Sprite *sprite = box[package.isActive];
+		const Point topLeft = table.GetRowBounds().TopLeft() - Point(sprite->Width(), 0.);
+		Rectangle spriteBounds = Rectangle::FromCorner(topLeft, Point(sprite->Width(), sprite->Height()));
+		SpriteShader::Draw(sprite, spriteBounds.Center());
+
+		Rectangle zoneBounds = spriteBounds + listBox.Center();
+		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
+			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
+		if(displayed)
+			AddZone(zoneBounds, [this, name]()
+			{
+				selectedPackage = name;
+				Refresh();
+			});
+
+		string text = package.displayName;
+		if(!package.version.empty())
+			text += " (" + package.version + (package.needsNewerEngine ? ", newer)" : ")");
+
 		if(isSelected)
-		{
-			FillShader::Fill(row, active);
-			selected = &package;
-		}
-		AddZone(row, [name = package.name, this]() { selectedPackage = name; Refresh(); });
-
-		font.Draw(Truncate(package.displayName), Point(-LIST_WIDTH + 4, y + 3),
-			isSelected ? bright : medium);
-		if(package.version.empty())
-			font.Draw("unknown version", Point(-LIST_WIDTH + LIST_WIDTH - 100, y + 3), dim);
-		else if(package.needsNewerEngine)
-			font.Draw(package.version + " (newer)", Point(-LIST_WIDTH + LIST_WIDTH - 100, y + 3), warning);
+			table.Draw(text, bright);
 		else
-			font.Draw(package.version, Point(-LIST_WIDTH + LIST_WIDTH - 100, y + 3), dim);
-
-		if(package.isActive)
-			font.Draw("active", Point(-LIST_WIDTH + LIST_WIDTH - 40, y + 3), bright);
-
-		y += ROW_HEIGHT;
+			table.Draw(text, medium);
 	}
 
-	// The header of the list.
-	font.Draw("Imported data packages:", Point(-LIST_WIDTH, LIST_TOP - 25), bright);
-	FillShader::Fill(Rectangle(Point(-LIST_WIDTH, LIST_TOP - 7), Point(-10, LIST_TOP - 6)), medium);
+	// Return to drawing on the screen.
+	target.Deactivate();
 
-	// The details of the selection, on the right.
-	const int detailX = -10;
-	int detailY = LIST_TOP - 25;
-	auto detailLine = [&font, &detailY, &detailX, &bright, &medium](const string &label,
-		const string &value, const Color *color = nullptr)
+	listClip->SetFadePadding(
+		listScroll.IsScrollAtMin() ? 0 : 20,
+		listScroll.IsScrollAtMax() ? 0 : 20
+	);
+	listClip->Draw(listBox.Center());
+
+	// Draw the scroll pointers of the package list.
+	const Point UP{0, -1};
+	const Point DOWN{0, 1};
+	const Point POINTER_OFFSET{0, 5};
+	if(listScroll.Scrollable())
 	{
-		font.Draw(label, Point(detailX + 20, detailY), medium);
-		font.Draw(Truncate(value), Point(detailX + 130, detailY), color ? *color : bright);
-		detailY += 25;
-	};
+		Rectangle topRight({listBox.Right(), listBox.Top() + POINTER_OFFSET.Y()}, {20.0, 20.0});
+		PointerShader::Draw(topRight.Center(), UP, 10.f, 10.f, 5.f,
+			Color(listScroll.IsScrollAtMin() ? .2f : .8f, 0.f));
+		AddZone(topRight, [this]() { listScroll.Scroll(-Preferences::ScrollSpeed()); });
 
-	font.Draw("Game data manager", Point(detailX + 20, detailY), bright);
-	detailY += 25;
-	FillShader::Fill(Rectangle(Point(detailX + 20, detailY - 7), Point(340, detailY - 6)), medium);
-	detailY += 18;
-
-	if(selected)
-	{
-		detailLine("Name:", selected->displayName);
-		detailLine("Version:", selected->version.empty() ? "unknown" : selected->version);
-
-		if(selected->needsNewerEngine)
-			detailLine("Compatibility:", "needs a newer engine", &warning);
-		else
-			detailLine("Compatibility:", "compatible");
-
-		detailLine("Path:", Truncate(selected->path.string()));
-		detailLine("Status:", selected->isActive ? "active" : "not active");
-	}
-	else
-	{
-		detailLine("Name:", "Engine-only content");
-		detailLine("Version:", DataPackages::SupportedDataVersion() + " (engine)");
-		detailLine("Compatibility:", "always compatible");
-		detailLine("Path:", Truncate(Files::Resources().string()));
-		detailLine("Status:", activePackage.empty() ? "active" : "not active");
+		Rectangle bottomRight(listBox.BottomRight() - POINTER_OFFSET, {20.0, 20.0});
+		PointerShader::Draw(bottomRight.Center(), DOWN, 10.f, 10.f, 5.f,
+			Color(listScroll.IsScrollAtMax() ? .2f : .8f, 0.f));
+		AddZone(bottomRight, [this]() { listScroll.Scroll(Preferences::ScrollSpeed()); });
 	}
 
-	// The about text of the selected package.
-	detailY += 20;
-	if(selected && !selected->about.empty())
+	// Draw the description of the selected package.
+	if(descriptionBuffer)
 	{
-		font.Draw("About:", Point(detailX + 20, detailY), bright);
-		detailY += 20;
-		aboutText.SetWrapWidth(280);
-		aboutText.SetAlignment(Alignment::LEFT);
-		aboutText.Wrap(selected->about);
-		aboutText.Draw(Point(detailX + 20, detailY), bright);
+		descriptionBuffer->SetFadePadding(
+			descriptionScroll.IsScrollAtMin() ? 0 : 20,
+			descriptionScroll.IsScrollAtMax() ? 0 : 20
+		);
+		descriptionBuffer->Draw(descriptionBox.Center(), descriptionBox.Dimensions(),
+			Point(0, static_cast<int>(descriptionScroll.AnimatedValue())));
 	}
-
-	// The import instructions.
-	{
-		font.Draw("Import:", Point(detailX + 20, LIST_BOTTOM + 40), bright);
-		font.Draw("place data package folders or .zip archives in", Point(detailX + 90, LIST_BOTTOM + 40), medium);
-		font.Draw("the game data folder, then restart the game.", Point(detailX + 90, LIST_BOTTOM + 58), medium);
-		font.Draw("The engine supports game data up to version "
-			+ DataPackages::SupportedDataVersion() + ".", Point(detailX + 20, LIST_BOTTOM + 82), medium);
-	}
-
-	DrawButtons();
-
-	if(needsRestart)
-		font.Draw("The data package changes after the game is restarted.",
-			Point(-Screen::Width() / 2, Screen::Height() / 2 - 14), warning);
 }
 
 
 
 bool GameDataPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
-	if(key == SDLK_UP)
-		MoveSelection(-1);
-	else if(key == SDLK_DOWN)
+	if(key == SDLK_DOWN)
 		MoveSelection(1);
-	else if(key == SDLK_ESCAPE || key == SDLK_AC_BACK)
-		GetUI().Pop(this);
-	else if(key == 'a')
+	else if(key == SDLK_UP)
+		MoveSelection(-1);
+	else if(key == SDLK_RETURN || key == 'a')
 		ActivateSelection();
 	else if(key == 'x')
 		DeleteSelection();
 	else if(key == 'o')
-		OpenGameDataFolder();
+		OpenFolder();
+	else if(key == 'b' || key == SDLK_ESCAPE || key == SDLK_AC_BACK || command.Has(Command::MENU))
+		GetUI().Pop(this);
 	else
 		return false;
 
-	UI::PlaySound(UI::UISound::NORMAL);
 	return true;
 }
 
 
 
-void GameDataPanel::Refresh()
+bool GameDataPanel::Click(int x, int y, MouseButton button, int clicks)
 {
-	int count = static_cast<int>(DataPackages::List().size());
-	if(selectedIndex > count)
-		selectedIndex = count;
+	if(button != MouseButton::LEFT)
+		return false;
 
-	// The selection wraps between the engine content row and the last package.
-	if(selectedPackage != ENGINE_CONTENT && !DataPackages::Find(selectedPackage))
-		selectedPackage = ENGINE_CONTENT;
+	// Don't handle clicks outside of the clipped area.
+	const Point point(x, y);
+	if(!listBox.Contains(point))
+		return true;
 
 	int index = 0;
-	bool found = selectedPackage == ENGINE_CONTENT;
-	if(!found)
-		for(int i = 0; i < count; ++i)
-			if(DataPackages::List()[i].name == selectedPackage)
+	for(const auto &zone : packageZones)
+	{
+		if(zone.Contains(point))
+		{
+			selectedIndex = index;
+			selectedPackage = zone.Value();
+			Refresh();
+			break;
+		}
+		++index;
+	}
+
+	return true;
+}
+
+
+
+bool GameDataPanel::Hover(int x, int y)
+{
+	hoverItem.clear();
+	for(const auto &zone : packageZones)
+		if(zone.Contains(Point(x, y)))
+		{
+			hoverItem = zone.Value();
+			break;
+		}
+
+	return true;
+}
+
+
+
+bool GameDataPanel::Scroll(double dx, double dy)
+{
+	if(!dy)
+		return false;
+
+	listScroll.Scroll(-dy * Preferences::ScrollSpeed());
+	return true;
+}
+
+
+
+void GameDataPanel::RenderDescription()
+{
+	const Color &medium = *GameData::Colors().Get("medium");
+
+	const Font &font = FontSet::Get(14);
+
+	// Compose the description text.
+	const auto &packages = DataPackages::List();
+	const DataPackages::Package *package = nullptr;
+	if(selectedPackage != ENGINE_CONTENT)
+		for(const auto &candidate : packages)
+			if(candidate.name == selectedPackage)
 			{
-				found = true;
-				index = i + 1;
+				package = &candidate;
 				break;
 			}
-	if(!found)
-	{
-		selectedPackage = ENGINE_CONTENT;
-		index = 0;
-	}
-	selectedIndex = index;
-	needsRestart = (selectedPackage != activePackage);
 
-	ClearZones();
+	string text;
+	if(package)
+	{
+		text = package->displayName + "\n";
+		text += "Version: " + (package->version.empty() ? "unknown" : package->version) + "\n";
+		if(package->needsNewerEngine)
+			text += "This data package is newer than the last data version this engine supports ("
+				+ DataPackages::SupportedDataVersion() + "). Content may behave unexpectedly.\n";
+		text += "Path: " + package->path.string() + "\n";
+		text += "Status: " + string(package->isActive ? "active" : "not active") + "\n";
+		if(!package->about.empty())
+			text += "\n" + package->about + "\n";
+	}
+	else
+	{
+		text = "Engine-only content\n";
+		text += "Version: " + DataPackages::SupportedDataVersion() + " (engine)\n";
+		text += "Path: " + Files::Resources().string() + "\n";
+		text += "Status: " + string(activePackage.empty() ? "active" : "not active") + "\n";
+	}
+
+	// The import instructions are always shown at the end.
+	text += "\nImport: place data package folders or .zip archives in the game data folder, "
+		"then restart the game. Only one data package can be active at a time; plugins still "
+		"apply on top of it.\n";
+
+	// Wrap the text and compute its height, so that we know the scroll bounds.
+	WrappedText wrap(font);
+	wrap.SetWrapWidth(descriptionBox.Width());
+	wrap.Wrap(text);
+
+	int descriptionHeight = 10 + wrap.Height();
+	descriptionScroll.SetMaxValue(descriptionHeight);
+	if(descriptionHeight < descriptionBox.Height())
+		descriptionHeight = descriptionBox.Height();
+
+	// Render the text into an offscreen buffer.
+	descriptionScroll.Set(0, 0);
+	descriptionBuffer = make_unique<RenderBuffer>(Point(descriptionBox.Width(), descriptionHeight));
+	auto target = descriptionBuffer->SetTarget();
+
+	Point top(descriptionBuffer->Left(), descriptionBuffer->Top() + 10);
+	wrap.Draw(top, medium);
+	target.Deactivate();
+}
+
+
+
+void GameDataPanel::ActivateSelection()
+{
+	if(selectedPackage == activePackage)
+	{
+		needsRestart = false;
+		return;
+	}
+
+	activePackage = selectedPackage;
+	Preferences::SetGameDataPackage(activePackage);
+	needsRestart = true;
+	Refresh();
+}
+
+
+
+void GameDataPanel::DeleteSelection()
+{
+	if(selectedPackage == ENGINE_CONTENT)
+		return;
+
+	const string name = selectedPackage;
+	const DataPackages::Package *package = DataPackages::Find(name);
+	if(!package)
+		return;
+
+	DataPackages::Delete(name);
+	if(activePackage == name)
+		activePackage.clear();
+
+	selectedPackage = ENGINE_CONTENT;
+	Refresh();
+
+	GetUI().Push(DialogPanel::Info("Deleted the game data package \"" + package->displayName + "\"."));
+}
+
+
+
+void GameDataPanel::OpenFolder() const
+{
+	Files::OpenGameDataFolder();
 }
 
 
@@ -273,94 +421,27 @@ void GameDataPanel::MoveSelection(int offset)
 
 
 
-void GameDataPanel::ActivateSelection()
+void GameDataPanel::Refresh()
 {
-	if(selectedPackage == activePackage)
-		return;
+	int count = static_cast<int>(DataPackages::List().size());
 
-	activePackage = selectedPackage;
-	Preferences::SetGameDataPackage(activePackage);
-	Refresh();
-}
+	// Re-clamp the selection after the package list changed.
+	if(selectedPackage != ENGINE_CONTENT && !DataPackages::Find(selectedPackage))
+		selectedPackage = ENGINE_CONTENT;
 
+	selectedIndex = 0;
+	bool found = selectedPackage == ENGINE_CONTENT;
+	if(!found)
+		for(int i = 0; i < count; ++i)
+			if(DataPackages::List()[i].name == selectedPackage)
+			{
+				selectedIndex = i + 1;
+				found = true;
+				break;
+			}
+	if(!found)
+		selectedPackage = ENGINE_CONTENT;
 
-
-void GameDataPanel::DeleteSelection()
-{
-	if(selectedPackage == ENGINE_CONTENT)
-		return;
-
-	const DataPackages::Package *package = DataPackages::Find(selectedPackage);
-	if(!package)
-		return;
-
-	const string name = package->displayName;
-	if(package->isActive)
-	{
-		// Deleting the active package falls back to the engine content.
-		Preferences::SetGameDataPackage(string());
-		activePackage.clear();
-	}
-
-	Files::Delete(package->path);
-	selectedPackage = ENGINE_CONTENT;
-	Refresh();
-
-	GetUI().Push(DialogPanel::Info("Deleted the game data package \"" + name + "\"."));
-}
-
-
-
-void GameDataPanel::OpenGameDataFolder() const
-{
-	Files::OpenGameDataFolder();
-}
-
-
-
-void GameDataPanel::DrawBackdrop() const
-{
-	// Dim the game background, like a dialog's backdrop.
-	const Rectangle screen(Point(-Screen::Width() / 2, -Screen::Height() / 2),
-		Point(Screen::Width() / 2, Screen::Height() / 2));
-	FillShader::Fill(screen, Color(0.f, 0.f, 0.f, .5f));
-}
-
-
-
-void GameDataPanel::DrawButtons()
-{
-	const Color &medium = *GameData::Colors().Get("medium");
-
-	const Font &font = FontSet::Get(14);
-	// The three action buttons, drawn as text at the bottom of the panel.
-	const Point activatePos(-230, LIST_BOTTOM + 30);
-	const Point deletePos(-130, LIST_BOTTOM + 30);
-	const Point folderPos(20, LIST_BOTTOM + 30);
-
-	font.Draw("_Activate (a)", activatePos, medium);
-	font.Draw("_Delete (x)", deletePos, medium);
-	font.Draw("_Open folder (o)", folderPos, medium);
-
-	AddZone(Rectangle(activatePos, Point(activatePos.X() + 90, activatePos.Y() + 18)),
-		[this]() { ActivateSelection(); });
-	AddZone(Rectangle(deletePos, Point(deletePos.X() + 80, deletePos.Y() + 18)),
-		[this]() { DeleteSelection(); });
-	AddZone(Rectangle(folderPos, Point(folderPos.X() + 100, folderPos.Y() + 18)),
-		[this]() { OpenGameDataFolder(); });
-}
-
-
-
-string GameDataPanel::Truncate(const string &str)
-{
-	const Font &font = FontSet::Get(14);
-	const int maxWidth = LIST_WIDTH - 110;
-	if(font.Width(str) <= maxWidth)
-		return str;
-
-	string truncated = str;
-	while(!truncated.empty() && font.Width(truncated + "...") > maxWidth)
-		truncated.pop_back();
-	return truncated + "...";
+	listScroll.SetMaxValue(max(0, (count + 1) * ROW_HEIGHT - static_cast<int>(listBox.Height())));
+	RenderDescription();
 }

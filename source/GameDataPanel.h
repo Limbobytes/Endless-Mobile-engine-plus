@@ -10,26 +10,35 @@ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License along with
-this program. If not, see <https://www.gnu.org/licenses/>.
+this program. if not, see <https://www.gnu.org/licenses/>.
 */
 
 #pragma once
 
+#include "ClickZone.h"
 #include "Panel.h"
+#include "ScrollVar.h"
 #include "text/WrappedText.h"
 
+#include <memory>
 #include <string>
+#include <vector>
+
+class Command;
+class Interface;
+class RenderBuffer;
 
 
 
-// Panel managing the imported game data packages: it lists the packages
-// available in the game data directory, lets the player activate exactly one
-// of them, delete others, or open the directory for manual import, and shows
-// compatibility warnings for packages written for newer engines.
+// Panel managing the imported game data packages. It lists the packages
+// available in the game data directory (plus the engine-only content), lets the
+// player activate exactly one of them, delete others, or open the folder for
+// manual import, and shows compatibility warnings for packages written for
+// newer engines. The active package takes effect after the game is restarted.
 //
-// The active package takes effect after the game is restarted, like plugins.
-// This panel draws itself without an interface file, so that the data packages
-// (which do not contain UI data) cannot change its layout.
+// The panel reuses the layout and interaction style of the gamerules and
+// plugins panels: the first list row is the engine-only content, and exactly
+// one package is checked as active.
 class GameDataPanel : public Panel {
 public:
 	GameDataPanel();
@@ -38,31 +47,47 @@ public:
 	virtual void Draw() override final;
 
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override final;
+	virtual bool Click(int x, int y, MouseButton button, int clicks) override final;
+	virtual bool Hover(int x, int y) override final;
+	virtual bool Scroll(double dx, double dy) override final;
 
 
 private:
-	// Refresh the selection state from the game data directory.
-	void Refresh();
-	// Move the selection by the given number of rows.
-	void MoveSelection(int offset);
+	// Draw the package list and the description of the selected package.
+	void DrawPackages();
+	// Render the description of the selected package into the description buffer.
+	void RenderDescription();
 	// Activate the selected entry, i.e. set the game data package preference.
 	void ActivateSelection();
 	// Delete the selected data package, falling back to the engine content.
 	void DeleteSelection();
 	// Open the game data folder in the player's file explorer.
-	void OpenGameDataFolder() const;
-
-	void DrawBackdrop() const;
-	void DrawButtons();
-
-	// Shorten a string so it fits the package list column.
-	static std::string Truncate(const std::string &str);
+	void OpenFolder() const;
+	// Move the selection by the given number of rows.
+	void MoveSelection(int offset);
+	// Re-clamp the selection after the package list changes.
+	void Refresh();
 
 
 private:
+	// The interface and layout of this panel.
+	const Interface *ui = nullptr;
+	Rectangle listBox;
+	Rectangle descriptionBox;
+
+	// The packages: the empty name is the engine-only content row.
 	std::string selectedPackage;
 	std::string activePackage;
 	int selectedIndex = 0;
 	bool needsRestart = false;
-	WrappedText aboutText;
+
+	// Scrolling state of the list and the description.
+	ScrollVar<double> listScroll;
+	ScrollVar<double> descriptionScroll;
+	std::unique_ptr<RenderBuffer> listClip;
+	std::unique_ptr<RenderBuffer> descriptionBuffer;
+
+	// The clickable rows of the package list, for hovering and scrolling.
+	std::vector<ClickZone<std::string>> packageZones;
+	std::string hoverItem;
 };
