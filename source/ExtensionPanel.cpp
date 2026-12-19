@@ -84,6 +84,10 @@ void ExtensionPanel::Draw()
 	Information info;
 	if(needsRestart)
 		info.SetCondition("restart required");
+	else if(page == 'd')
+		info.SetCondition("show data title");
+	else
+		info.SetCondition("show fonts title");
 	if(page == 'd')
 		info.SetCondition("show data");
 	else
@@ -311,6 +315,75 @@ void ExtensionPanel::DrawFonts()
 		);
 		descriptionBuffer->Draw(descriptionBox.Center(), descriptionBox.Dimensions(),
 			Point(0, static_cast<int>(descriptionScroll.AnimatedValue())));
+	}
+
+	// Draw the role selector of a user-imported font, in the same checkbox
+	// style as the enabled-state checkboxes of the list: touch devices have no
+	// keyboard for the 'r' key. Built-in fonts keep the role from the manifest,
+	// so they get no selector.
+	const FontRegistry::Font *selected = nullptr;
+	for(const auto &font : FontRegistry::FontList())
+		if(font.name == selectedFont)
+		{
+			selected = &font;
+			break;
+		}
+	if(selected && selected->isUser)
+	{
+		const Font &font = FontSet::Get(14);
+		const Color &medium = *GameData::Colors().Get("medium");
+		const Color &bright = *GameData::Colors().Get("bright");
+
+		const bool isPriority = (selected->category == "priority");
+		const int labelW = font.Width("Role:");
+		const int priorityW = font.Width("priority");
+		const int baseW = font.Width("base");
+		const int boxW = box[0]->Width();
+
+		// Lay the row out horizontally, centered in the description box.
+		const int rowWidth = labelW + 8 + boxW + 4 + priorityW + 16 + boxW + 4 + baseW;
+		const int x = static_cast<int>(descriptionBox.Center().X()) - rowWidth / 2;
+		const int y = static_cast<int>(descriptionBox.Bottom()) - 30;
+
+		font.Draw("Role:", Point(x, y - font.Height() / 2), medium);
+
+		// The priority option.
+		const Point priorityBoxCenter(x + labelW + 8 + boxW / 2., y);
+		SpriteShader::Draw(box[isPriority], priorityBoxCenter);
+		font.Draw("priority", Point(priorityBoxCenter.X() + boxW / 2. + 4, y - font.Height() / 2),
+			isPriority ? bright : medium);
+
+		// The base option.
+		const int baseX = x + labelW + 8 + boxW + 4 + priorityW + 16;
+		const Point baseBoxCenter(baseX + boxW / 2., y);
+		SpriteShader::Draw(box[!isPriority], baseBoxCenter);
+		font.Draw("base", Point(baseBoxCenter.X() + boxW / 2. + 4, y - font.Height() / 2),
+			!isPriority ? bright : medium);
+
+		// Clicking an option switches the role to it; clicking the already
+		// active option does nothing.
+		AddZone(Rectangle::FromCorner(Point(x + labelW + 4, y - 15),
+			Point(4 + boxW + 4 + priorityW + 4, 30)),
+			[this, name = selected->name, current = selected->category]()
+			{
+				if(current != "priority")
+				{
+					FontRegistry::SwitchRole(name);
+					needsRestart = FontRegistry::HasChanged();
+					Refresh();
+				}
+			});
+		AddZone(Rectangle::FromCorner(Point(baseX - 4, y - 15),
+			Point(4 + boxW + 4 + baseW, 30)),
+			[this, name = selected->name, current = selected->category]()
+			{
+				if(current != "base")
+				{
+					FontRegistry::SwitchRole(name);
+					needsRestart = FontRegistry::HasChanged();
+					Refresh();
+				}
+			});
 	}
 }
 
@@ -594,8 +667,11 @@ void ExtensionPanel::RenderFontDescription()
 	if(selected)
 	{
 		text = selected->name + "\n";
-		text += "Role: " + string(selected->category == "priority" ? "priority" : "base")
-			+ (selected->isUser ? " (press 'r' to switch)" : " (fixed)") + "\n";
+		// User fonts pick their role with the selector below the description;
+		// built-in fonts keep the role from the manifest.
+		if(!selected->isUser)
+			text += "Role: " + string(selected->category == "priority" ? "priority" : "base")
+				+ " (fixed)\n";
 		text += "Origin: " + string(selected->isUser ? "imported by you" : "built into the engine") + "\n";
 		text += "Status: " + string(FontRegistry::IsEnabled(selected->name) ? "enabled" : "disabled") + "\n";
 	}

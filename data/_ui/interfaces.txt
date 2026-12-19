@@ -1459,13 +1459,14 @@ interface "extensions"
 		from -225 -236
 		align top left
 		color "plugin reload required"
-	visible if "!restart required"
-	visible if "show data"
+	# The tab titles use their own conditions, which the panel sets only when no
+	# restart is required, so they do not overlap the restart message above.
+	visible if "show data title"
 	label "Imported Data Packages:"
 		from -225 -236
 		align top left
 		color bright
-	visible if "show fonts"
+	visible if "show fonts title"
 	label "Fonts (built-in, and imported by you):"
 		from -225 -236
 		align top left
@@ -1491,7 +1492,7 @@ interface "extensions"
 		dimensions 120 30
 	visible if "show fonts"
 	button i "_Import..."
-		center -254 210
+		center -214 210
 		dimensions 120 30
 	visible
 	button x "_Delete"
