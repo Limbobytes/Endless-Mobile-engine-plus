@@ -550,8 +550,9 @@ int Font::WidthRawString(const char *str, char after) const
 		width += GetGlyph(codepoint).advance;
 	}
 
-	if(after)
-		width += GetGlyph(static_cast<uint32_t>(static_cast<unsigned char>(after))).advance;
+	// The trailing "after" character is not included: this width must match
+	// what DrawAliased actually draws, or centered and right-aligned text
+	// (e.g. button labels) drifts sideways by half of its width.
 
 	return static_cast<int>(width);
 }
