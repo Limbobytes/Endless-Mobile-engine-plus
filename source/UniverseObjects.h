@@ -103,7 +103,8 @@ public:
 
 private:
 	void LoadFile(const std::filesystem::path &path, const PlayerInfo &player,
-		const ConditionsStore *globalConditions, bool debugMode = false);
+		const ConditionsStore *globalConditions, bool debugMode = false,
+		const std::filesystem::path &packageRoot = std::filesystem::path());
 
 
 private:

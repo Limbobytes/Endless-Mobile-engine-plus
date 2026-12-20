@@ -80,7 +80,7 @@ shared_future<void> UniverseObjects::Load(TaskQueue &queue, const vector<filesys
 			const double step = 1. / (static_cast<int>(files.size()) + 1);
 			for(const auto &path : files)
 			{
-				LoadFile(path, player, globalConditions, debugMode);
+				LoadFile(path, player, globalConditions, debugMode, dataPackagePath);
 
 				// Increment the atomic progress by one step.
 				// We use acquire + release to prevent any reordering.
@@ -378,11 +378,20 @@ void UniverseObjects::DrawMenuBackground(Panel *panel) const
 
 
 void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &player,
-		const ConditionsStore *globalConditions, bool debugMode)
+		const ConditionsStore *globalConditions, bool debugMode,
+		const filesystem::path &packageRoot)
 {
 	// This is an ordinary file. Check to see if it is an image.
 	if(path.extension() != ".txt")
 		return;
+
+	// Whether this file comes from the active data package.
+	bool fromPackage = false;
+	if(!packageRoot.empty())
+	{
+		const filesystem::path relative = path.lexically_relative(packageRoot);
+		fromPackage = !relative.empty() && relative.begin()->string() != "..";
+	}
 
 	DataFile data(path);
 	if(debugMode)
@@ -478,6 +487,18 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 		}
 		else if(key == "interface" && hasValue)
 		{
+			// A data package must never override an interface that already
+			// exists: the engine UI depends on its own definitions, and old-layout
+			// packages ship interface data at the top level of data/ (outside the
+			// _ui skip). New interface names are still accepted; they simply go
+			// unused unless the engine lacks them.
+			if(fromPackage && interfaces.Has(node.Token(1)))
+			{
+				Logger::Log("Skipping the interface \"" + node.Token(1)
+					+ "\" from the data package; the engine's own definition wins.",
+					Logger::Level::WARNING);
+				continue;
+			}
 			Interface *interfaceData = interfaces.Get(node.Token(1));
 			if(overwrite)
 				*interfaceData = Interface();
