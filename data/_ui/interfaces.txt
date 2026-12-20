@@ -1467,7 +1467,7 @@ interface "extensions"
 		align top left
 		color bright
 	visible if "show fonts title"
-	label "Fonts (built-in, and imported by you):"
+	label "Fonts:"
 		from -225 -236
 		align top left
 		color bright

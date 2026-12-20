@@ -193,8 +193,7 @@ void ExtensionPanel::DrawPackages()
 	}
 
 	if(packages.empty())
-		table.Draw("(No data packages imported. Place data package folders or .zip "
-			"archives in the game data folder, then restart the game.)", medium);
+		table.Draw("(No data packages loaded.)", medium);
 
 	// Return to drawing on the screen.
 	target.Deactivate();
@@ -669,9 +668,8 @@ void ExtensionPanel::RenderPackageDescription()
 		text = "No data package selected.\n";
 
 	// The import instructions are always shown at the end.
-	text += "\nImport: use the Import button (Android), or place data package folders "
-		"or .zip archives in the game data folder, then restart the game. Only one "
-		"package can be active at a time; click a package's checkbox to activate it.";
+	text += "\nImport and activate a game data package to start that version of "
+		"game. Data Package is not normal plugins.";
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -726,10 +724,8 @@ void ExtensionPanel::RenderFontDescription()
 	else
 		text = "No font selected.\n";
 
-	text += "\nPriority fonts are tried first for every glyph; base fonts fill the gaps. "
-		"Built-in fonts cannot be deleted, imported fonts can ('x').\n"
-		"Import fonts with the Import button (Android), or by placing font files "
-		"(.ttf, .otf, .ttc) in: " + Files::UserFonts().string() + "\n";
+	text += "\nGame loads two priority fonts and two base fonts by default. Import "
+		"a self defined font and activate it as priority font to use it in game.";
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);

@@ -213,9 +213,9 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		if(DataPackages::Active())
 			return true;
 		GetUI().Push(DialogPanel::Info(
-			"No game data package is active. The game engine only carries the "
-			"interface data it needs to start. Import and activate a game data "
-			"package first (main menu, \"Game Data...\")."));
+			"No game data package is active. This version of game engine only "
+			"carries the interface data it needs to start. Import and activate "
+			"a game data package first."));
 		return false;
 	};
 
