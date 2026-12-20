@@ -278,3 +278,24 @@ void DataPackages::ImportArchives()
 	// Zip archives stay compressed and are read directly, like the zipped
 	// plugins: there is nothing to extract.
 }
+
+
+
+bool DataPackages::ImportArchive(const string &fileName, const string &data)
+{
+	const filesystem::path destination = Directory() / fileName;
+	if(destination.extension() != ".zip")
+	{
+		Logger::Log("The file \"" + fileName + "\" is not a data package (.zip).",
+			Logger::Level::WARNING);
+		return false;
+	}
+
+	Files::Write(destination, data);
+	if(!Files::Exists(destination))
+	{
+		Logger::Log("Unable to import the data package \"" + fileName + "\".", Logger::Level::WARNING);
+		return false;
+	}
+	return true;
+}

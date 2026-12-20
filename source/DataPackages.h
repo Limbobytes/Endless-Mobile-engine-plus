@@ -67,6 +67,12 @@ public:
 	// Unzip any data package archives placed in the game data directory.
 	static void ImportArchives();
 
+	// Import a data package archive picked with the Android file chooser: it
+	// is written into the game data folder under the given file name, so it
+	// keeps working even if the original file is moved or deleted. Returns
+	// false if the name is not a .zip or the data could not be written.
+	static bool ImportArchive(const std::string &fileName, const std::string &data);
+
 	// Delete the data package with the given name, and deselect it if active.
 	static void Delete(const std::string &name);
 

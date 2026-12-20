@@ -441,6 +441,26 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		Refresh();
 	}
 #ifdef __ANDROID__
+	else if(key == 'i' && page == 'd')
+	{
+		// Import a data package archive, picked with the Android file chooser.
+		// It is copied into the game data folder, so it keeps working even if
+		// the original file is moved or deleted. The archive stays compressed
+		// and is read directly; the file chooser shows all files, and the .zip
+		// extension is validated when importing.
+		AndroidFile file;
+		string name;
+		const string data = file.GetFile("Select a data package (.zip)", "*/*", name);
+		if(data.empty() || !DataPackages::ImportArchive(name, data))
+		{
+			if(!data.empty())
+				GetUI().Push(DialogPanel::Info("Unable to import the data package \"" + name + "\"."));
+			return true;
+		}
+		Refresh();
+		GetUI().Push(DialogPanel::Info("Imported the data package \"" + name + "\". "
+			"Activate it in the list, then restart the game to use it."));
+	}
 	else if(key == 'i' && page == 'f')
 	{
 		// Import a font file, picked with the Android file chooser. It is copied
@@ -649,9 +669,9 @@ void ExtensionPanel::RenderPackageDescription()
 		text = "No data package selected.\n";
 
 	// The import instructions are always shown at the end.
-	text += "\nImport: place data package folders or .zip archives in the game data folder, "
-		"then restart the game. Only one package can be active at a time; click a "
-		"package's checkbox to activate it.";
+	text += "\nImport: use the Import button (Android), or place data package folders "
+		"or .zip archives in the game data folder, then restart the game. Only one "
+		"package can be active at a time; click a package's checkbox to activate it.";
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
