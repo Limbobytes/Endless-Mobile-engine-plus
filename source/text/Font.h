@@ -114,6 +114,10 @@ private:
 
 	void SetUpShader() const;
 
+	// Draw an already-localized string; the public Draw / DrawAliased entry
+	// points run the language-pack translation before calling this.
+	void DrawAliasedRaw(const std::string &str, double x, double y, const Color &color) const;
+
 	int WidthRawString(const char *str, char after = ' ') const;
 
 	std::string TruncateText(const DisplayText &text, int &width) const;

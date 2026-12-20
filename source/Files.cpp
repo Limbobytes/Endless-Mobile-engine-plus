@@ -54,6 +54,7 @@ namespace {
 	filesystem::path globalPluginPath;
 	filesystem::path gameDataPackagePath;
 	filesystem::path userFontsPath;
+	filesystem::path userLanguagesPath;
 	filesystem::path testPath;
 
 	shared_ptr<iostream> errorLog;
@@ -347,6 +348,11 @@ void Files::Init(const char *const *argv)
 	userFontsPath = config / "fonts";
 	CreateFolder(userFontsPath);
 
+	// Create the "lang" directory where players import language packs, either
+	// as folders or as zip archives.
+	userLanguagesPath = config / "lang";
+	CreateFolder(userLanguagesPath);
+
 	// Check that all the directories exist.
 	if(!Exists(dataPath) || !Exists(imagePath) || !Exists(soundPath))
 		throw runtime_error("Unable to find the resource directories!");
@@ -437,6 +443,13 @@ const filesystem::path &Files::GameDataPackages()
 const filesystem::path &Files::UserFonts()
 {
 	return userFontsPath;
+}
+
+
+
+const filesystem::path &Files::UserLanguages()
+{
+	return userLanguagesPath;
 }
 
 

@@ -28,6 +28,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DataWriter.h"
 #include "Effect.h"
 #include "Files.h"
+#include "LanguagePacks.h"
 #include "shader/FillShader.h"
 #include "Fleet.h"
 #include "shader/FogShader.h"
@@ -174,7 +175,8 @@ shared_future<void> GameData::BeginLoad(TaskQueue &queue, const PlayerInfo &play
 		});
 	}
 
-	return objects.Load(queue, sources, player, &globalConditions, debugMode, DataPackages::ActivePath());
+	return objects.Load(queue, sources, player, &globalConditions, debugMode,
+		DataPackages::ActivePath(), LanguagePacks::ActivePath());
 }
 
 
@@ -1008,6 +1010,13 @@ void GameData::LoadSources(TaskQueue &queue)
 					+ DataPackages::SupportedDataVersion() + "). Content may behave unexpectedly.",
 					Logger::Level::WARNING);
 	}
+
+	// The active language pack comes right after the package: its data/ files
+	// are translated overlays that fully replace the package's definitions.
+	// Plugins still load last, so they override both.
+	const filesystem::path &languagePath = LanguagePacks::ActivePath();
+	if(!languagePath.empty())
+		sources.push_back(languagePath);
 
 	vector<filesystem::path> globalPlugins = Files::ListDirectories(Files::GlobalPlugins());
 	for(const auto &path : globalPlugins)

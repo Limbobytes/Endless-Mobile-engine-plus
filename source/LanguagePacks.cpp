@@ -1,0 +1,339 @@
+/* LanguagePacks.cpp
+Copyright (c) 2026 by the ES-Rework contributors
+
+Endless Sky is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+
+Endless Sky is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+#include "LanguagePacks.h"
+
+#include "DataFile.h"
+#include "DataNode.h"
+#include "DataPackages.h"
+#include "Files.h"
+#include "GameVersion.h"
+#include "Logger.h"
+#include "Preferences.h"
+
+#include <algorithm>
+#include <unordered_map>
+
+
+
+using namespace std;
+
+namespace {
+	// The manifest file stored at the root of a language pack.
+	const char *const MANIFEST_NAME = "language pack.txt";
+
+	// The display-time dictionary of the active pack's engine/ overrides, built
+	// lazily on the first lookup and kept for the session (a pack change takes
+	// effect on restart).
+	unordered_map<string, string> &Dictionary()
+	{
+		static unordered_map<string, string> dictionary;
+		return dictionary;
+	}
+
+	bool &DictionaryBuilt()
+	{
+		static bool built = false;
+		return built;
+	}
+
+	// The pack's engine-text override files: every *.txt under its engine/
+	// directory (recursively), sorted for a deterministic merge order. The
+	// pack's data/ directory is not read here: it is an official-format
+	// overlay loaded as a data source at game load (GameData::LoadSources).
+	vector<filesystem::path> EngineFiles(const LanguagePacks::Pack &pack)
+	{
+		vector<filesystem::path> files = Files::RecursiveList(pack.path / "engine");
+		files.erase(std::remove_if(files.begin(), files.end(),
+			[](const filesystem::path &file)
+			{
+				return file.extension() != ".txt";
+			}), files.end());
+		sort(files.begin(), files.end());
+		return files;
+	}
+
+	// Build the dictionary from the active pack's engine/ files. Each line is
+	// in the engine's simple format: "English source" "translation". A missing
+	// or unreadable engine/ directory simply leaves the dictionary empty, so
+	// the game falls back to the engine's own text.
+	void BuildDictionary()
+	{
+		DictionaryBuilt() = true;
+		auto &dictionary = Dictionary();
+
+		const LanguagePacks::Pack *pack = LanguagePacks::Active();
+		if(!pack)
+			return;
+
+		for(const auto &file : EngineFiles(*pack))
+		{
+			DataFile translations(file);
+			for(const DataNode &node : translations)
+				if(node.Size() >= 2)
+					dictionary[node.Token(0)] = node.Token(1);
+		}
+	}
+
+	// Parse a "min - max" range from a manifest node's tokens after its key,
+	// e.g. `engine 0.11.0 - 0.11.4`. An omitted or "-" bound is open.
+	void ParseRange(const DataNode &node, string &minVersion, string &maxVersion)
+	{
+		minVersion.clear();
+		maxVersion.clear();
+		const int size = node.Size();
+		if(size < 2)
+			return;
+
+		if(node.Token(1) == "-")
+		{
+			if(size >= 3)
+				maxVersion = node.Token(2);
+			return;
+		}
+		minVersion = node.Token(1);
+		if(size >= 3)
+		{
+			if(node.Token(2) == "-")
+			{
+				if(size >= 4)
+					maxVersion = node.Token(3);
+			}
+			else
+				maxVersion = node.Token(2);
+		}
+	}
+
+	// Whether a version lies within [min, max], treating empty bounds as open.
+	// An empty version (unknown) is considered to match, so it never warns.
+	bool VersionInRange(const string &version, const string &minVersion, const string &maxVersion)
+	{
+		if(version.empty())
+			return true;
+		if(!minVersion.empty() && DataPackages::CompareVersions(version, minVersion) < 0)
+			return false;
+		if(!maxVersion.empty() && DataPackages::CompareVersions(version, maxVersion) > 0)
+			return false;
+		return true;
+	}
+}
+
+
+
+const filesystem::path &LanguagePacks::Directory()
+{
+	static filesystem::path directory = Files::UserLanguages();
+	return directory;
+}
+
+
+
+const vector<LanguagePacks::Pack> &LanguagePacks::List()
+{
+	static vector<Pack> packs;
+
+	packs.clear();
+
+	// A language pack is either a folder in the language directory, or a zip
+	// archive there, read directly like the data package archives. Only the
+	// manifest is read here, so listing stays cheap. The lambda needs no
+	// capture: `packs` has static storage duration.
+	auto addPack = [](const filesystem::path &path, bool isArchive)
+	{
+		Pack pack;
+		pack.name = isArchive ? path.stem().string() : path.filename().string();
+		pack.path = path;
+		pack.isArchive = isArchive;
+
+		DataFile manifest(path / MANIFEST_NAME);
+		for(const DataNode &node : manifest)
+		{
+			if(node.Size() < 2)
+				continue;
+			const string &key = node.Token(0);
+			if(key == "name")
+				pack.displayName = node.Token(1);
+			else if(key == "language")
+				pack.language = node.Token(1);
+			else if(key == "about")
+				pack.about = node.Token(1);
+			else if(key == "engine")
+				ParseRange(node, pack.engineMin, pack.engineMax);
+			else if(key == "data")
+				ParseRange(node, pack.dataMin, pack.dataMax);
+		}
+
+		if(pack.displayName.empty())
+			pack.displayName = pack.name;
+		pack.isActive = (pack.name == Preferences::LanguagePack());
+		packs.push_back(std::move(pack));
+	};
+
+	for(const auto &path : Files::ListDirectories(Directory()))
+		addPack(path, false);
+	for(const auto &path : Files::List(Directory()))
+		if(path.extension() == ".zip" && filesystem::is_regular_file(path))
+			addPack(path, true);
+
+	// If a pack exists both as a folder and as an archive, keep the folder, so
+	// the list has no duplicates.
+	vector<string> folderNames;
+	for(const auto &pack : packs)
+		if(!pack.isArchive)
+			folderNames.push_back(pack.name);
+	packs.erase(std::remove_if(packs.begin(), packs.end(), [&folderNames](const Pack &pack)
+	{
+		return pack.isArchive && std::find(folderNames.begin(), folderNames.end(), pack.name) != folderNames.end();
+	}), packs.end());
+
+	sort(packs.begin(), packs.end(), [](const Pack &a, const Pack &b)
+	{
+		return a.name < b.name;
+	});
+	return packs;
+}
+
+
+
+bool LanguagePacks::ImportArchive(const string &fileName, const string &data)
+{
+	const filesystem::path destination = Directory() / fileName;
+	if(destination.extension() != ".zip")
+	{
+		Logger::Log("The file \"" + fileName + "\" is not a language pack (.zip).",
+			Logger::Level::WARNING);
+		return false;
+	}
+
+	Files::Write(destination, data);
+	if(!Files::Exists(destination))
+	{
+		Logger::Log("Unable to import the language pack \"" + fileName + "\".",
+			Logger::Level::WARNING);
+		return false;
+	}
+	return true;
+}
+
+
+
+void LanguagePacks::Delete(const string &name)
+{
+	const Pack *pack = Find(name);
+	if(!pack)
+		return;
+
+	if(pack->isActive)
+		Preferences::SetLanguagePack(string());
+
+	// RmDir is a recursive remove: it deletes the folder, or the archive file.
+	Files::RmDir(pack->path);
+}
+
+
+
+const LanguagePacks::Pack *LanguagePacks::Find(const string &name)
+{
+	for(const auto &pack : List())
+		if(pack.name == name)
+			return &pack;
+
+	return nullptr;
+}
+
+
+
+const LanguagePacks::Pack *LanguagePacks::Active()
+{
+	return Find(Preferences::LanguagePack());
+}
+
+
+
+const filesystem::path &LanguagePacks::ActivePath()
+{
+	static filesystem::path activePath;
+	const Pack *pack = Active();
+	activePath = pack ? pack->path : filesystem::path();
+	return activePath;
+}
+
+
+
+void LanguagePacks::Activate(const string &name)
+{
+	Preferences::SetLanguagePack(name);
+}
+
+
+
+string LanguagePacks::EngineVersionString()
+{
+	return GameVersion::Running().ToString();
+}
+
+
+
+bool LanguagePacks::EngineVersionMatches(const Pack &pack)
+{
+	static const string engineVersion = GameVersion::Running().ToString();
+	return VersionInRange(engineVersion, pack.engineMin, pack.engineMax);
+}
+
+
+
+bool LanguagePacks::DataVersionMatches(const Pack &pack, const string &dataVersion)
+{
+	return VersionInRange(dataVersion, pack.dataMin, pack.dataMax);
+}
+
+
+
+int LanguagePacks::CountEntries(const Pack &pack)
+{
+	int count = 0;
+	for(const auto &file : EngineFiles(pack))
+	{
+		DataFile translations(file);
+		for(const DataNode &node : translations)
+			if(node.Size() >= 2)
+				++count;
+	}
+	return count;
+}
+
+
+
+const string &LanguagePacks::Translate(const string &text)
+{
+	if(!DictionaryBuilt())
+		BuildDictionary();
+
+	auto it = Dictionary().find(text);
+	if(it != Dictionary().end())
+		return it->second;
+	return text;
+}
+
+
+
+string LanguagePacks::LocalizeFormat(const string &format, const string &arg)
+{
+	string result = Translate(format);
+	const size_t pos = result.find("%s");
+	if(pos != string::npos)
+		result.replace(pos, 2, arg);
+	return result;
+}

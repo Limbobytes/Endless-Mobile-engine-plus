@@ -21,6 +21,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DialogPanel.h"
 #include "ExtensionPanel.h"
 #include "Files.h"
+#include "LanguagePacks.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
 #include "text/Format.h"
@@ -212,10 +213,10 @@ bool MenuPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	{
 		if(DataPackages::Active())
 			return true;
-		GetUI().Push(DialogPanel::Info(
+		GetUI().Push(DialogPanel::Info(Localize(
 			"No game data package is active. This version of game engine only "
 			"carries the interface data it needs to start. Import and activate "
-			"a game data package first."));
+			"a game data package first.")));
 		return false;
 	};
 

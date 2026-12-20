@@ -187,6 +187,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/ItemInfoDisplay.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/image/KtxFile.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/shader/LineShader.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/LanguagePacks.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/LoadPanel.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/LoadingCircle.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/LocationFilter.cpp

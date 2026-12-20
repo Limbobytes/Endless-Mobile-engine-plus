@@ -1,0 +1,149 @@
+/* LanguagePacks.h
+Copyright (c) 2026 by the ES-Rework contributors
+
+Endless Sky is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later version.
+
+Endless Sky is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along with
+this program. If not, see <https://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+
+
+// Language packs translate the game's user-visible text, so that adapting the
+// game to another language does not require recompiling or repackaging the
+// engine or the data packages.
+//
+// A language pack is a folder or zip archive inside the language directory
+// (Files::UserLanguages), declared by a "language pack.txt" manifest with its
+// name, language code, the engine and data version ranges it was written for,
+// and an about text. It translates the game in two parts:
+//
+// - data/: translated copies of the data package's content files, in the
+//   official data format. The pack's root is loaded as an extra data source
+//   (after the active package, before the plugins), so its nodes replace the
+//   package's definitions at load time: the game world is built from the
+//   translated text directly.
+// - engine/: overrides for the engine's own non-data text (UI labels, dialogs,
+//   help), in the engine's simple line format "English source" "translation",
+//   files may be organized in subdirectories. These are applied at display
+//   time (see text/Font.cpp and text/WrappedText.cpp): the strings stored in
+//   game objects, saved games, and data references keep their original wording,
+//   and game logic is never affected.
+//
+// At most one language pack is active at a time; a change takes effect after a
+// restart, like data packages and fonts. A pack declares which engine and data
+// package versions it was written for; activating a pack, or a data package,
+// outside those ranges warns the player but does not refuse the change.
+class LanguagePacks {
+public:
+	// Metadata about a single language pack.
+	struct Pack {
+		// The name of the pack: its folder name, or the archive's name without
+		// the extension.
+		std::string name;
+		// The manifest fields; the folder name is the default display name.
+		std::string displayName;
+		// The language code the pack translates into, e.g. "zh".
+		std::string language;
+		// A description of the pack, from its manifest.
+		std::string about;
+
+		// The engine and data version ranges the pack was written for. Each
+		// bound is empty when open (no limit); both empty means unrestricted.
+		std::string engineMin;
+		std::string engineMax;
+		std::string dataMin;
+		std::string dataMax;
+
+		// Whether the pack is a compressed zip archive, read directly, instead
+		// of a folder.
+		bool isArchive = false;
+
+		std::filesystem::path path;
+
+		// Whether this pack is the active one.
+		bool isActive = false;
+	};
+
+public:
+	// The directory where language packs are imported, created on demand.
+	static const std::filesystem::path &Directory();
+
+	// All language packs available, sorted by name. Only the manifests are read
+	// here, so this stays cheap; the returned reference is valid until the next
+	// call.
+	static const std::vector<Pack> &List();
+
+	// Import a language pack archive picked with the Android file chooser: it is
+	// written into the language folder under the given file name, so it keeps
+	// working even if the original file is moved or deleted. Returns false if
+	// the name is not a .zip or the data could not be written.
+	static bool ImportArchive(const std::string &fileName, const std::string &data);
+
+	// Delete the language pack with the given name, and deselect it if active.
+	static void Delete(const std::string &name);
+
+	// The pack with the given name, or nullptr.
+	static const Pack *Find(const std::string &name);
+
+	// The active pack, or nullptr if the engine's own text (English) is used.
+	static const Pack *Active();
+
+	// The active pack's root path: its data/ subdirectory is loaded as an
+	// extra data source and its engine/ subdirectory feeds the display-time
+	// dictionary. Empty if no pack is active.
+	static const std::filesystem::path &ActivePath();
+
+	// Activate the pack with the given name; an empty name deactivates it.
+	// Persists the change, which takes effect after a restart.
+	static void Activate(const std::string &name);
+
+	// The running engine's version, e.g. "0.11.2.0".
+	static std::string EngineVersionString();
+
+	// Whether the running engine version is within the pack's engine range.
+	static bool EngineVersionMatches(const Pack &pack);
+	// Whether the given data package version is within the pack's data range.
+	static bool DataVersionMatches(const Pack &pack, const std::string &dataVersion);
+
+	// The number of translation entries the pack provides, read from its
+	// translations file. Used by the manager's description; not cached.
+	static int CountEntries(const Pack &pack);
+
+	// Translate a display string: the active pack's translation if it has one,
+	// otherwise the string itself. This is the display-only hook used by the
+	// text renderer; it never modifies stored strings or game logic. Returns a
+	// reference that stays valid (the dictionary outlives the session, and a
+	// miss returns the given string).
+	static const std::string &Translate(const std::string &text);
+
+	// Format a translated string: translate the format, then substitute its
+	// first "%s" placeholder with the given argument. Use this for composed
+	// strings (e.g. dialogs naming a file) that the renderer cannot translate as
+	// a whole; the translation must keep the "%s" placeholder.
+	static std::string LocalizeFormat(const std::string &format, const std::string &arg);
+};
+
+
+// Convenience wrappers for call sites that build composed UI text.
+inline std::string Localize(const std::string &text)
+{
+	return LanguagePacks::Translate(text);
+}
+
+inline std::string LocalizeFormat(const std::string &format, const std::string &arg)
+{
+	return LanguagePacks::LocalizeFormat(format, arg);
+}

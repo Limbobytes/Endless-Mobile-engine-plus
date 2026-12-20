@@ -39,14 +39,14 @@ using namespace std;
 
 shared_future<void> UniverseObjects::Load(TaskQueue &queue, const vector<filesystem::path> &sources,
 	const PlayerInfo &player, const ConditionsStore *globalConditions, bool debugMode,
-	const filesystem::path &dataPackagePath)
+	const filesystem::path &dataPackagePath, const filesystem::path &languagePackPath)
 {
 	progress = 0.;
 
 	// We need to copy any variables used for loading to avoid a race condition.
 	// 'this' is not copied, so 'this' shouldn't be accessed after calling this
 	// function (except for calling GetProgress which is safe due to the atomic).
-	return queue.Run([this, &player, &sources, globalConditions, debugMode, &dataPackagePath]() noexcept -> void
+	return queue.Run([this, &player, &sources, globalConditions, debugMode, &dataPackagePath, &languagePackPath]() noexcept -> void
 		{
 			vector<filesystem::path> files;
 			for(const auto &source : sources)
@@ -80,7 +80,7 @@ shared_future<void> UniverseObjects::Load(TaskQueue &queue, const vector<filesys
 			const double step = 1. / (static_cast<int>(files.size()) + 1);
 			for(const auto &path : files)
 			{
-				LoadFile(path, player, globalConditions, debugMode, dataPackagePath);
+				LoadFile(path, player, globalConditions, debugMode, dataPackagePath, languagePackPath);
 
 				// Increment the atomic progress by one step.
 				// We use acquire + release to prevent any reordering.
@@ -379,7 +379,7 @@ void UniverseObjects::DrawMenuBackground(Panel *panel) const
 
 void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &player,
 		const ConditionsStore *globalConditions, bool debugMode,
-		const filesystem::path &packageRoot)
+		const filesystem::path &packageRoot, const filesystem::path &languagePackRoot)
 {
 	// This is an ordinary file. Check to see if it is an image.
 	if(path.extension() != ".txt")
@@ -391,6 +391,16 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 	{
 		const filesystem::path relative = path.lexically_relative(packageRoot);
 		fromPackage = !relative.empty() && relative.begin()->string() != "..";
+	}
+
+	// Whether this file comes from the active language pack: its files are
+	// translation overlays, so every node they define fully replaces the
+	// earlier definition (as if each were preceded by an "overwrite" node).
+	bool fromLanguagePack = false;
+	if(!languagePackRoot.empty())
+	{
+		const filesystem::path relative = path.lexically_relative(languagePackRoot);
+		fromLanguagePack = !relative.empty() && relative.begin()->string() != "..";
 	}
 
 	DataFile data(path);
@@ -415,6 +425,11 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 			overwrite = true;
 			continue;
 		}
+		// Language pack files are authoritative translation overlays: every
+		// node fully replaces the earlier definition, so untranslated
+		// leftovers of the original can never leak into translated content.
+		if(fromLanguagePack)
+			overwrite = true;
 
 		if(key == "color" && node.Size() >= 5)
 		{

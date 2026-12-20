@@ -77,9 +77,14 @@ public:
 	// Load game objects from the given directories of definitions. The data
 	// package path (if any) is the source whose UI data (data/_ui) is skipped:
 	// the engine's interface data is never overridden by a data package.
+	// The language pack path (if any) marks the source whose files are
+	// translation overlays: every node they define fully replaces the earlier
+	// definition, as if each were preceded by an "overwrite" node, so no
+	// untranslated original can leak into translated content.
 	std::shared_future<void> Load(TaskQueue &queue, const std::vector<std::filesystem::path> &sources,
 		const PlayerInfo &player, const ConditionsStore *globalConditions, bool debugMode = false,
-		const std::filesystem::path &dataPackagePath = std::filesystem::path());
+		const std::filesystem::path &dataPackagePath = std::filesystem::path(),
+		const std::filesystem::path &languagePackPath = std::filesystem::path());
 	// Determine the fraction of data files read from disk.
 	double GetProgress() const;
 	// Resolve every game object dependency.
@@ -104,7 +109,8 @@ public:
 private:
 	void LoadFile(const std::filesystem::path &path, const PlayerInfo &player,
 		const ConditionsStore *globalConditions, bool debugMode = false,
-		const std::filesystem::path &packageRoot = std::filesystem::path());
+		const std::filesystem::path &packageRoot = std::filesystem::path(),
+		const std::filesystem::path &languagePackRoot = std::filesystem::path());
 
 
 private:

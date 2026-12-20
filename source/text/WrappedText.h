@@ -97,16 +97,21 @@ private:
 
 
 private:
-	// The returned text is a series of words and (x, y) positions:
+	// The returned text is a series of words and (x, y) positions. Each word
+	// keeps its explicit byte length into the text buffer, so word boundaries
+	// never have to overwrite bytes: multibyte code points (e.g. CJK) that
+	// directly abut a break boundary stay intact.
 	class Word {
 	public:
 		Word() = default;
 
 		size_t Index() const;
+		size_t Length() const;
 		Point Pos() const;
 
 	private:
 		size_t index = 0;
+		size_t length = 0;
 		int x = 0;
 		int y = 0;
 

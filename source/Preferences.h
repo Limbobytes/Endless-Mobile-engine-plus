@@ -310,6 +310,11 @@ public:
 	static const std::string &GameDataPackage();
 	static void SetGameDataPackage(const std::string &package);
 
+	/// The name of the active language pack, i.e. the folder or archive inside
+	/// the language directory, or empty if the engine's own text is used.
+	static const std::string &LanguagePack();
+	static void SetLanguagePack(const std::string &pack);
+
 #ifdef _WIN32
 	static void ToggleTitleBarTheme();
 	static TitleBarTheme GetTitleBarTheme();

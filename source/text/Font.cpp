@@ -20,6 +20,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DisplayText.h"
 #include "../Files.h"
 #include "../GameData.h"
+#include "../LanguagePacks.h"
 #include "../Logger.h"
 #include "../Point.h"
 #include "../Preferences.h"
@@ -300,9 +301,13 @@ void Font::Draw(const DisplayText &text, const Point &point, const Color &color)
 
 void Font::DrawAliased(const DisplayText &text, double x, double y, const Color &color) const
 {
+	// Translate before measuring and truncating, so the layout matches the text
+	// that is drawn. This is the display-only language hook: the stored string
+	// is never modified.
+	const DisplayText localized(LanguagePacks::Translate(text.GetText()), text.GetLayout());
 	int width = -1;
-	const string truncText = TruncateText(text, width);
-	const auto &layout = text.GetLayout();
+	const string truncText = TruncateText(localized, width);
+	const auto &layout = localized.GetLayout();
 	if(width >= 0)
 	{
 		if(layout.align == Alignment::CENTER)
@@ -323,6 +328,15 @@ void Font::Draw(const string &str, const Point &point, const Color &color) const
 
 
 void Font::DrawAliased(const string &str, double x, double y, const Color &color) const
+{
+	// Display-only language hook: translate, then draw. The stored string is
+	// never modified.
+	DrawAliasedRaw(LanguagePacks::Translate(str), x, y, color);
+}
+
+
+
+void Font::DrawAliasedRaw(const string &str, double x, double y, const Color &color) const
 {
 	if(!shader || faces.empty() || !atlas)
 		return;
@@ -494,7 +508,10 @@ void Font::DrawAliased(const string &str, double x, double y, const Color &color
 
 int Font::Width(const string &str, char after) const
 {
-	return WidthRawString(str.c_str(), after);
+	// Display-only language hook: measure the translated text, so layout
+	// matches what will be drawn.
+	const string &text = LanguagePacks::Translate(str);
+	return WidthRawString(text.c_str(), after);
 }
 
 
@@ -502,15 +519,19 @@ int Font::Width(const string &str, char after) const
 int Font::Width(const char *str, size_t length, char after) const
 {
 	const string substr(str, length);
-	return WidthRawString(substr.c_str(), after);
+	const string &text = LanguagePacks::Translate(substr);
+	return WidthRawString(text.c_str(), after);
 }
 
 
 
 int Font::FormattedWidth(const DisplayText &text, char after) const
 {
+	// Translate before measuring and truncating, so the layout matches the text
+	// that will be drawn.
+	const DisplayText localized(LanguagePacks::Translate(text.GetText()), text.GetLayout());
 	int width = -1;
-	const string truncText = TruncateText(text, width);
+	const string truncText = TruncateText(localized, width);
 	return width < 0 ? WidthRawString(truncText.c_str(), after) : width;
 }
 

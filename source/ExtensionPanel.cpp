@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #ifdef __ANDROID__
 #include "AndroidFile.h"
 #endif
+#include "LanguagePacks.h"
 #include "text/Font.h"
 #include "text/FontRegistry.h"
 #include "text/FontSet.h"
@@ -45,8 +46,29 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 using namespace std;
 
 namespace {
-	// The row height of the package and font lists, in pixels.
+	// The row height of the list, in pixels.
 	constexpr int ROW_HEIGHT = 20;
+
+	// The layout box names of each tab's list and description.
+	const char *ListBoxName(char page)
+	{
+		return page == 'd' ? "package list" : (page == 'l' ? "language list" : "font list");
+	}
+
+	const char *DescriptionBoxName(char page)
+	{
+		return page == 'd' ? "package description" : (page == 'l' ? "language description" : "font description");
+	}
+
+	// Format a version range "min - max" for display; an empty bound is open.
+	string FormatRange(const string &minVersion, const string &maxVersion)
+	{
+		if(minVersion.empty())
+			return "... - " + maxVersion;
+		if(maxVersion.empty())
+			return minVersion + " - ...";
+		return minVersion + " - " + maxVersion;
+	}
 }
 
 
@@ -54,8 +76,8 @@ namespace {
 ExtensionPanel::ExtensionPanel()
 {
 	ui = GameData::Interfaces().Get("extensions");
-	listBox = ui->GetBox(page == 'd' ? "package list" : "font list");
-	descriptionBox = ui->GetBox(page == 'd' ? "package description" : "font description");
+	listBox = ui->GetBox(ListBoxName(page));
+	descriptionBox = ui->GetBox(DescriptionBoxName(page));
 
 	listScroll.SetDisplaySize(listBox.Height());
 	descriptionScroll.SetDisplaySize(descriptionBox.Height());
@@ -72,6 +94,17 @@ ExtensionPanel::ExtensionPanel()
 	}
 	startupActivePackage = activePackage;
 	selectedPackage = activePackage;
+
+	activeLanguage = Preferences::LanguagePack();
+	// The same stale-configuration cleanup for the language pack.
+	if(!activeLanguage.empty() && !LanguagePacks::Find(activeLanguage))
+	{
+		activeLanguage.clear();
+		Preferences::SetLanguagePack(activeLanguage);
+	}
+	startupActiveLanguage = activeLanguage;
+	selectedLanguage = activeLanguage;
+
 	Refresh();
 }
 
@@ -95,23 +128,28 @@ void ExtensionPanel::Draw()
 		info.SetCondition("restart required");
 	else if(page == 'd')
 		info.SetCondition("show data title");
+	else if(page == 'l')
+		info.SetCondition("show language title");
 	else
 		info.SetCondition("show fonts title");
 	if(page == 'd')
 		info.SetCondition("show data");
+	else if(page == 'l')
+		info.SetCondition("show language");
 	else
 		info.SetCondition("show fonts");
 	GameData::Interfaces().Get("menu background")->Draw(info, this);
 	ui->Draw(info, this);
 
 	// The layout boxes follow the active tab.
-	listBox = ui->GetBox(page == 'd' ? "package list" : "font list");
-	descriptionBox = ui->GetBox(page == 'd' ? "package description" : "font description");
+	listBox = ui->GetBox(ListBoxName(page));
+	descriptionBox = ui->GetBox(DescriptionBoxName(page));
 	if(listClip->Dimensions() != listBox.Dimensions())
 		listClip = make_unique<RenderBuffer>(listBox.Dimensions());
 
 	packageZones.clear();
 	fontZones.clear();
+	languageZones.clear();
 	DrawTab();
 }
 
@@ -121,6 +159,8 @@ void ExtensionPanel::DrawTab()
 {
 	if(page == 'd')
 		DrawPackages();
+	else if(page == 'l')
+		DrawLanguages();
 	else
 		DrawFonts();
 }
@@ -168,7 +208,7 @@ void ExtensionPanel::DrawPackages()
 		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
 			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
 		if(displayed)
-			AddZone(zoneBounds, [this, name, isActive = package.isActive]()
+			AddZone(zoneBounds, [this, name, isActive = package.isActive, version = package.version]()
 			{
 				// Clicking a package's checkbox turns it on or off, like the
 				// fonts' enabled-state checkboxes: turning one on replaces the
@@ -177,14 +217,18 @@ void ExtensionPanel::DrawPackages()
 				selectedPackage = name;
 				activePackage = isActive ? string() : name;
 				Preferences::SetGameDataPackage(activePackage);
+				// Warn (but do not block) if the active language pack was not
+				// written for this package's data version.
+				if(!isActive)
+					WarnIfLanguageDataRangeMismatch(version);
 				Refresh();
 			});
 
 		string text = package.displayName;
 		if(package.isArchive)
-			text += " (archive)";
+			text += Localize(" (archive)");
 		if(!package.version.empty())
-			text += " (" + package.version + (package.needsNewerEngine ? ", newer)" : ")");
+			text += " (" + package.version + (package.needsNewerEngine ? Localize(", newer") : "") + ")";
 
 		if(isSelected)
 			table.Draw(text, bright);
@@ -193,7 +237,7 @@ void ExtensionPanel::DrawPackages()
 	}
 
 	if(packages.empty())
-		table.Draw("(No data packages loaded.)", medium);
+		table.Draw(Localize("(No data packages loaded.)"), medium);
 
 	// Return to drawing on the screen.
 	target.Deactivate();
@@ -222,6 +266,116 @@ void ExtensionPanel::DrawPackages()
 	}
 
 	// Draw the description of the selected package.
+	if(descriptionBuffer)
+	{
+		descriptionBuffer->SetFadePadding(
+			descriptionScroll.IsScrollAtMin() ? 0 : 20,
+			descriptionScroll.IsScrollAtMax() ? 0 : 20
+		);
+		descriptionBuffer->Draw(descriptionBox.Center(), descriptionBox.Dimensions(),
+			Point(0, static_cast<int>(descriptionScroll.AnimatedValue())));
+	}
+}
+
+
+
+void ExtensionPanel::DrawLanguages()
+{
+	const Color &back = *GameData::Colors().Get("faint");
+	const Color &bright = *GameData::Colors().Get("bright");
+	const Color &medium = *GameData::Colors().Get("medium");
+
+	const Sprite *box[2] = {SpriteSet::Get("ui/unchecked"), SpriteSet::Get("ui/checked")};
+
+	// Redirect drawing to the clipped list buffer.
+	auto target = listClip->SetTarget();
+
+	Table table;
+	table.AddColumn(
+		listClip->Left() + box[0]->Width(),
+		Layout(listBox.Width() - box[0]->Width(), Truncate::MIDDLE)
+	);
+	table.SetUnderline(listClip->Left() + box[0]->Width(), listClip->Right());
+
+	int firstY = listClip->Top();
+	table.DrawAt(Point(0, firstY - static_cast<int>(listScroll.AnimatedValue())));
+
+	const auto &packs = LanguagePacks::List();
+
+	for(const auto &pack : packs)
+	{
+		const string &name = pack.name;
+		languageZones.emplace_back(listBox.Center() + table.GetCenterPoint(), table.GetRowSize(), name);
+
+		const bool isSelected = (name == selectedLanguage);
+		if(isSelected || name == hoverItem)
+			table.DrawHighlight(back);
+
+		const Sprite *sprite = box[pack.isActive];
+		const Point topLeft = table.GetRowBounds().TopLeft() - Point(sprite->Width(), 0.);
+		Rectangle spriteBounds = Rectangle::FromCorner(topLeft, Point(sprite->Width(), sprite->Height()));
+		SpriteShader::Draw(sprite, spriteBounds.Center());
+
+		Rectangle zoneBounds = spriteBounds + listBox.Center();
+		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
+			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
+		if(displayed)
+			AddZone(zoneBounds, [this, name, isActive = pack.isActive]()
+			{
+				// Clicking a language pack's checkbox turns it on or off: turning
+				// one on replaces the previously active pack (only one can be
+				// active at a time). The change takes effect after a restart.
+				selectedLanguage = name;
+				activeLanguage = isActive ? string() : name;
+				Preferences::SetLanguagePack(activeLanguage);
+				// Warn (but do not block) if the pack does not match the current
+				// engine or data package versions.
+				if(!isActive)
+					WarnIfLanguageVersionMismatch(name);
+				Refresh();
+			});
+
+		// The list shows the display name and the language code.
+		string text = pack.displayName;
+		if(!pack.language.empty())
+			text += " [" + pack.language + "]";
+
+		if(isSelected)
+			table.Draw(text, bright);
+		else
+			table.Draw(text, medium);
+	}
+
+	if(packs.empty())
+		table.Draw(Localize("(No language packs loaded.)"), medium);
+
+	// Return to drawing on the screen.
+	target.Deactivate();
+
+	listClip->SetFadePadding(
+		listScroll.IsScrollAtMin() ? 0 : 20,
+		listScroll.IsScrollAtMax() ? 0 : 20
+	);
+	listClip->Draw(listBox.Center());
+
+	// Draw the scroll pointers of the list.
+	const Point UP{0, -1};
+	const Point DOWN{0, 1};
+	const Point POINTER_OFFSET{0, 5};
+	if(listScroll.Scrollable())
+	{
+		Rectangle topRight({listBox.Right(), listBox.Top() + POINTER_OFFSET.Y()}, {20.0, 20.0});
+		PointerShader::Draw(topRight.Center(), UP, 10.f, 10.f, 5.f,
+			Color(listScroll.IsScrollAtMin() ? .2f : .8f, 0.f));
+		AddZone(topRight, [this]() { listScroll.Scroll(-Preferences::ScrollSpeed()); });
+
+		Rectangle bottomRight(listBox.BottomRight() - POINTER_OFFSET, {20.0, 20.0});
+		PointerShader::Draw(bottomRight.Center(), DOWN, 10.f, 10.f, 5.f,
+			Color(listScroll.IsScrollAtMax() ? .2f : .8f, 0.f));
+		AddZone(bottomRight, [this]() { listScroll.Scroll(Preferences::ScrollSpeed()); });
+	}
+
+	// Draw the description of the selected language pack.
 	if(descriptionBuffer)
 	{
 		descriptionBuffer->SetFadePadding(
@@ -409,7 +563,7 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		MoveSelection(1);
 	else if(key == SDLK_UP)
 		MoveSelection(-1);
-	else if(key == 'd' || key == 'f')
+	else if(key == 'd' || key == 'f' || key == 'l')
 	{
 		page = key;
 		Refresh();
@@ -418,6 +572,8 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 	{
 		if(page == 'd')
 			ActivatePackage();
+		else if(page == 'l')
+			ActivateLanguage();
 		else
 			ToggleFont();
 	}
@@ -427,6 +583,8 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 	{
 		if(page == 'd')
 			DeletePackage();
+		else if(page == 'l')
+			DeleteLanguage();
 		else
 			DeleteFont();
 	}
@@ -434,8 +592,8 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 	{
 		// Switch the selected font between the priority and base roles.
 		if(!selectedFont.empty() && !FontRegistry::SwitchRole(selectedFont))
-			GetUI().Push(DialogPanel::Info("The role of a built-in font cannot be changed. "
-				"Import your own font to choose its role."));
+			GetUI().Push(DialogPanel::Info(Localize("The role of a built-in font cannot be changed. "
+				"Import your own font to choose its role.")));
 		needsRestart = FontRegistry::HasChanged();
 		Refresh();
 	}
@@ -449,16 +607,16 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		// extension is validated when importing.
 		AndroidFile file;
 		string name;
-		const string data = file.GetFile("Select a data package (.zip)", "*/*", name);
+		const string data = file.GetFile(Localize("Select a data package (.zip)"), "*/*", name);
 		if(data.empty() || !DataPackages::ImportArchive(name, data))
 		{
 			if(!data.empty())
-				GetUI().Push(DialogPanel::Info("Unable to import the data package \"" + name + "\"."));
+				GetUI().Push(DialogPanel::Info(LocalizeFormat("Unable to import the data package \"%s\".", name)));
 			return true;
 		}
 		Refresh();
-		GetUI().Push(DialogPanel::Info("Imported the data package \"" + name + "\". "
-			"Activate it in the list, then restart the game to use it."));
+		GetUI().Push(DialogPanel::Info(LocalizeFormat("Imported the data package \"%s\". "
+			"Activate it in the list, then restart the game to use it.", name)));
 	}
 	else if(key == 'i' && page == 'f')
 	{
@@ -467,17 +625,36 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		// original file is moved or deleted.
 		AndroidFile file;
 		string name;
-		const string data = file.GetFile("Select a font file (.ttf, .otf, .ttc)", "font/*", name);
+		const string data = file.GetFile(Localize("Select a font file (.ttf, .otf, .ttc)"), "font/*", name);
 		if(data.empty() || !FontRegistry::ImportFontData(name, data))
 		{
 			if(!data.empty())
-				GetUI().Push(DialogPanel::Info("Unable to import the font \"" + name + "\"."));
+				GetUI().Push(DialogPanel::Info(LocalizeFormat("Unable to import the font \"%s\".", name)));
 			return true;
 		}
 		needsRestart = true;
 		Refresh();
-		GetUI().Push(DialogPanel::Info("Imported the font \"" + name + "\". "
-			"It is enabled after the game is restarted."));
+		GetUI().Push(DialogPanel::Info(LocalizeFormat("Imported the font \"%s\". "
+			"It is enabled after the game is restarted.", name)));
+	}
+	else if(key == 'i' && page == 'l')
+	{
+		// Import a language pack archive, picked with the Android file chooser.
+		// It is copied into the language folder, so it keeps working even if the
+		// original file is moved or deleted. The archive stays compressed and is
+		// read directly.
+		AndroidFile file;
+		string name;
+		const string data = file.GetFile(Localize("Select a language pack (.zip)"), "*/*", name);
+		if(data.empty() || !LanguagePacks::ImportArchive(name, data))
+		{
+			if(!data.empty())
+				GetUI().Push(DialogPanel::Info(LocalizeFormat("Unable to import the language pack \"%s\".", name)));
+			return true;
+		}
+		Refresh();
+		GetUI().Push(DialogPanel::Info(LocalizeFormat("Imported the language pack \"%s\". "
+			"Activate it in the list, then restart the game to use it.", name)));
 	}
 #endif
 	else if(key == 'b' || key == SDLK_ESCAPE || key == SDLK_AC_BACK || command.Has(Command::MENU))
@@ -528,6 +705,20 @@ bool ExtensionPanel::Click(int x, int y, MouseButton button, int clicks)
 		++index;
 	}
 
+	index = 0;
+	for(const auto &zone : languageZones)
+	{
+		if(zone.Contains(point))
+		{
+			languageIndex = index;
+			selectedLanguage = zone.Value();
+			page = 'l';
+			Refresh();
+			break;
+		}
+		++index;
+	}
+
 	return true;
 }
 
@@ -544,6 +735,13 @@ bool ExtensionPanel::Hover(int x, int y)
 		}
 	if(hoverItem.empty())
 		for(const auto &zone : fontZones)
+			if(zone.Contains(Point(x, y)))
+			{
+				hoverItem = zone.Value();
+				break;
+			}
+	if(hoverItem.empty())
+		for(const auto &zone : languageZones)
 			if(zone.Contains(Point(x, y)))
 			{
 				hoverItem = zone.Value();
@@ -575,11 +773,19 @@ void ExtensionPanel::Refresh()
 		activePackage.clear();
 		Preferences::SetGameDataPackage(activePackage);
 	}
+	// The same stale-configuration cleanup for the language pack.
+	if(!activeLanguage.empty() && !LanguagePacks::Find(activeLanguage))
+	{
+		activeLanguage.clear();
+		Preferences::SetLanguagePack(activeLanguage);
+	}
 
 	// The restart indicator covers every pending change in the panel: the data
-	// package activation and the font states. Mere selection of a package is
-	// not a change.
-	needsRestart = (activePackage != startupActivePackage) || FontRegistry::HasChanged();
+	// package activation, the language pack activation, and the font states.
+	// Mere selection of an item is not a change.
+	needsRestart = (activePackage != startupActivePackage)
+		|| (activeLanguage != startupActiveLanguage)
+		|| FontRegistry::HasChanged();
 
 	if(page == 'd')
 	{
@@ -604,6 +810,30 @@ void ExtensionPanel::Refresh()
 
 		listScroll.SetMaxValue(max(0, count * ROW_HEIGHT - static_cast<int>(listBox.Height())));
 		RenderPackageDescription();
+	}
+	else if(page == 'l')
+	{
+		int count = static_cast<int>(LanguagePacks::List().size());
+
+		// Re-clamp the selection after the language pack list changed.
+		if(!selectedLanguage.empty() && !LanguagePacks::Find(selectedLanguage))
+			selectedLanguage.clear();
+
+		languageIndex = 0;
+		bool found = selectedLanguage.empty();
+		if(!found)
+			for(int i = 0; i < count; ++i)
+				if(LanguagePacks::List()[i].name == selectedLanguage)
+				{
+					languageIndex = i;
+					found = true;
+					break;
+				}
+		if(!found)
+			selectedLanguage.clear();
+
+		listScroll.SetMaxValue(max(0, count * ROW_HEIGHT - static_cast<int>(listBox.Height())));
+		RenderLanguageDescription();
 	}
 	else
 	{
@@ -655,21 +885,92 @@ void ExtensionPanel::RenderPackageDescription()
 	if(package)
 	{
 		text = package->displayName + "\n";
-		text += "Version: " + (package->version.empty() ? "unknown" : package->version) + "\n";
+		// Whole-phrase keys ("Version: unknown", "Status: active"): single-word
+		// keys could be hit by word fragments of untranslated wrapped text.
+		if(package->version.empty())
+			text += Localize("Version: unknown") + "\n";
+		else
+			text += Localize("Version: ") + package->version + "\n";
 		if(package->needsNewerEngine)
-			text += "This data package is newer than the last data version this engine supports ("
-				+ DataPackages::SupportedDataVersion() + "). Content may behave unexpectedly.\n";
-		text += "Path: " + package->path.string() + "\n";
-		text += "Status: " + string(package->isActive ? "active" : "not active") + "\n";
+			text += LocalizeFormat("This data package is newer than the last data version this engine supports (%s). Content may behave unexpectedly.",
+				DataPackages::SupportedDataVersion()) + "\n";
+		text += Localize("Path: ") + package->path.string() + "\n";
+		text += Localize(package->isActive ? "Status: active" : "Status: not active") + "\n";
 		if(!package->about.empty())
 			text += "\n" + package->about + "\n";
 	}
 	else
-		text = "No data package selected.\n";
+		text = Localize("No data package selected.") + "\n";
 
 	// The import instructions are always shown at the end.
-	text += "\nImport and activate a game data package to start that version of "
-		"game. Data Package is not normal plugins.";
+	text += "\n" + Localize("Import and activate a game data package to start that version of "
+		"game. Data Package is not normal plugins.");
+
+	// Wrap the text and compute its height, so that we know the scroll bounds.
+	WrappedText wrap(font);
+	wrap.SetWrapWidth(descriptionBox.Width());
+	wrap.Wrap(text);
+
+	int descriptionHeight = 10 + wrap.Height();
+	descriptionScroll.SetMaxValue(descriptionHeight);
+	if(descriptionHeight < descriptionBox.Height())
+		descriptionHeight = descriptionBox.Height();
+
+	// Render the text into an offscreen buffer.
+	descriptionScroll.Set(0, 0);
+	descriptionBuffer = make_unique<RenderBuffer>(Point(descriptionBox.Width(), descriptionHeight));
+	auto target = descriptionBuffer->SetTarget();
+
+	Point top(descriptionBuffer->Left(), descriptionBuffer->Top() + 10);
+	wrap.Draw(top, medium);
+	target.Deactivate();
+}
+
+
+
+void ExtensionPanel::RenderLanguageDescription()
+{
+	const Color &medium = *GameData::Colors().Get("medium");
+
+	const Font &font = FontSet::Get(14);
+
+	// Compose the description text.
+	const auto &packs = LanguagePacks::List();
+	const LanguagePacks::Pack *pack = nullptr;
+	if(!selectedLanguage.empty())
+		for(const auto &candidate : packs)
+			if(candidate.name == selectedLanguage)
+			{
+				pack = &candidate;
+				break;
+			}
+
+	string text;
+	if(pack)
+	{
+		text = pack->displayName + "\n";
+		if(!pack->language.empty())
+			text += Localize("Language: ") + pack->language + "\n";
+		if(pack->engineMin.empty() && pack->engineMax.empty())
+			text += Localize("Engine: any") + "\n";
+		else
+			text += Localize("Engine: ") + FormatRange(pack->engineMin, pack->engineMax) + "\n";
+		if(pack->dataMin.empty() && pack->dataMax.empty())
+			text += Localize("Data: any") + "\n";
+		else
+			text += Localize("Data: ") + FormatRange(pack->dataMin, pack->dataMax) + "\n";
+		text += Localize("Entries: ") + to_string(LanguagePacks::CountEntries(*pack)) + "\n";
+		text += Localize("Path: ") + pack->path.string() + "\n";
+		text += Localize("Status: ") + Localize(pack->isActive ? "active" : "not active") + "\n";
+		if(!pack->about.empty())
+			text += "\n" + pack->about + "\n";
+	}
+	else
+		text = Localize("No language pack selected.") + "\n";
+
+	// The import instructions are always shown at the end.
+	text += "\n" + Localize("Import and activate a language pack to translate the game's text. "
+		"The change takes effect after a restart.");
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -715,17 +1016,18 @@ void ExtensionPanel::RenderFontDescription()
 		text = selected->name + "\n";
 		// User fonts pick their role with the selector below the description;
 		// built-in fonts keep the role from the manifest.
+		// Whole-phrase keys, so word fragments of untranslated wrapped text can
+		// never hit them (see RenderPackageDescription).
 		if(!selected->isUser)
-			text += "Role: " + string(selected->category == "priority" ? "priority" : "base")
-				+ " (fixed)\n";
-		text += "Origin: " + string(selected->isUser ? "imported by you" : "built into the engine") + "\n";
-		text += "Status: " + string(FontRegistry::IsEnabled(selected->name) ? "enabled" : "disabled") + "\n";
+			text += Localize(selected->category == "priority" ? "Role: priority (fixed)" : "Role: base (fixed)") + "\n";
+		text += Localize("Origin: ") + Localize(selected->isUser ? "imported by you" : "built into the engine") + "\n";
+		text += Localize(FontRegistry::IsEnabled(selected->name) ? "Status: enabled" : "Status: disabled") + "\n";
 	}
 	else
-		text = "No font selected.\n";
+		text = Localize("No font selected.") + "\n";
 
-	text += "\nGame loads two priority fonts and two base fonts by default. Import "
-		"a self defined font and activate it as priority font to use it in game.";
+	text += "\n" + Localize("Game loads two priority fonts and two base fonts by default. Import "
+		"a self defined font and activate it as priority font to use it in game.");
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -758,6 +1060,12 @@ void ExtensionPanel::ActivatePackage()
 
 	activePackage = selectedPackage;
 	Preferences::SetGameDataPackage(activePackage);
+
+	// Warn (but do not block) if the active language pack was not written for
+	// this package's data version.
+	if(const DataPackages::Package *package = DataPackages::Find(activePackage))
+		WarnIfLanguageDataRangeMismatch(package->version);
+
 	Refresh();
 }
 
@@ -781,7 +1089,93 @@ void ExtensionPanel::DeletePackage()
 	selectedPackage.clear();
 	Refresh();
 
-	GetUI().Push(DialogPanel::Info("Deleted the game data package \"" + displayName + "\"."));
+	GetUI().Push(DialogPanel::Info(LocalizeFormat("Deleted the game data package \"%s\".", displayName)));
+}
+
+
+
+void ExtensionPanel::ActivateLanguage()
+{
+	if(page != 'l' || selectedLanguage.empty())
+		return;
+	if(selectedLanguage == activeLanguage)
+		return;
+
+	activeLanguage = selectedLanguage;
+	Preferences::SetLanguagePack(activeLanguage);
+	WarnIfLanguageVersionMismatch(activeLanguage);
+	Refresh();
+}
+
+
+
+void ExtensionPanel::DeleteLanguage()
+{
+	if(page != 'l' || selectedLanguage.empty())
+		return;
+
+	const string name = selectedLanguage;
+	const LanguagePacks::Pack *pack = LanguagePacks::Find(name);
+	if(!pack)
+		return;
+
+	const string displayName = pack->displayName;
+	if(pack->isActive)
+		activeLanguage.clear();
+
+	LanguagePacks::Delete(name);
+	selectedLanguage.clear();
+	Refresh();
+
+	GetUI().Push(DialogPanel::Info(LocalizeFormat("Deleted the language pack \"%s\".", displayName)));
+}
+
+
+
+void ExtensionPanel::WarnIfLanguageDataRangeMismatch(const string &dataVersion)
+{
+	// Shown when a data package is activated while a language pack is active:
+	// warn, but do not block, if the pack was not written for this version.
+	const LanguagePacks::Pack *pack = LanguagePacks::Active();
+	if(!pack)
+		return;
+	if(LanguagePacks::DataVersionMatches(*pack, dataVersion))
+		return;
+
+	GetUI().Push(DialogPanel::Info(LocalizeFormat(
+		"Warning: the active language pack does not support data version %s; its translations may not apply correctly.",
+		dataVersion)));
+}
+
+
+
+void ExtensionPanel::WarnIfLanguageVersionMismatch(const string &name)
+{
+	// Shown when a language pack is activated: warn, but do not block, if it
+	// does not match the current engine or data package versions. Composed as
+	// a single popup.
+	const LanguagePacks::Pack *pack = LanguagePacks::Find(name);
+	if(!pack)
+		return;
+
+	string reasons;
+	if(!LanguagePacks::EngineVersionMatches(*pack))
+		reasons += Localize("engine version ") + LanguagePacks::EngineVersionString();
+
+	const DataPackages::Package *dataPackage = DataPackages::Active();
+	if(dataPackage && !dataPackage->version.empty()
+		&& !LanguagePacks::DataVersionMatches(*pack, dataPackage->version))
+	{
+		if(!reasons.empty())
+			reasons += Localize(" and ");
+		reasons += Localize("data version ") + dataPackage->version;
+	}
+	if(reasons.empty())
+		return;
+
+	GetUI().Push(DialogPanel::Info(LocalizeFormat(
+		"Warning: this language pack does not match the current %s; its translations may not apply correctly.",
+		reasons)));
 }
 
 
@@ -806,14 +1200,14 @@ void ExtensionPanel::DeleteFont()
 	const string name = selectedFont;
 	if(!FontRegistry::DeleteFont(name))
 	{
-		GetUI().Push(DialogPanel::Info("\"" + name + "\" is built into the engine and cannot be deleted. "
-			"It can be turned off instead."));
+		GetUI().Push(DialogPanel::Info(LocalizeFormat("\"%s\" is built into the engine and cannot be deleted. "
+			"It can be turned off instead.", name)));
 		return;
 	}
 
 	selectedFont.clear();
 	Refresh();
-	GetUI().Push(DialogPanel::Info("Deleted the font \"" + name + "\"."));
+	GetUI().Push(DialogPanel::Info(LocalizeFormat("Deleted the font \"%s\".", name)));
 }
 
 
@@ -837,6 +1231,25 @@ void ExtensionPanel::MoveSelection(int offset)
 			index = 0;
 
 		selectedPackage = DataPackages::List()[index].name;
+		Refresh();
+	}
+	else if(page == 'l')
+	{
+		int count = static_cast<int>(LanguagePacks::List().size());
+		if(count == 0)
+		{
+			selectedLanguage.clear();
+			Refresh();
+			return;
+		}
+
+		int index = languageIndex + offset;
+		if(index < 0)
+			index = count - 1;
+		else if(index >= count)
+			index = 0;
+
+		selectedLanguage = LanguagePacks::List()[index].name;
 		Refresh();
 	}
 	else

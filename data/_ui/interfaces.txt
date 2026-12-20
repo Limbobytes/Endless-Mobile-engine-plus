@@ -1456,6 +1456,11 @@ interface "extensions"
 		dimensions 90 30
 		color medium
 		hover bright
+	button l "_Language"
+		center -304 -150
+		dimensions 100 30
+		color medium
+		hover bright
 	visible if "restart required"
 	label "Restart to apply changes"
 		from -225 -236
@@ -1473,6 +1478,11 @@ interface "extensions"
 		from -225 -236
 		align top left
 		color bright
+	visible if "show language title"
+	label "Language Packs:"
+		from -225 -236
+		align top left
+		color bright
 	visible
 	fill
 		from -230 -222 to -10 -221
@@ -1486,9 +1496,15 @@ interface "extensions"
 		from -250 -216 to -10 184
 	box "font description"
 		from 250 -244 to 10 184
-	# The Import button serves both tabs: 'i' imports a data package on the
-	# data tab and a font on the fonts tab. Both buttons use the small dialog
-	# button style of the official plugins page, at its positions.
+	visible if "show language"
+	box "language list"
+		from -250 -216 to -10 184
+	box "language description"
+		from 250 -244 to 10 184
+	# The Import button serves all three tabs: 'i' imports a data package on the
+	# data tab, a font on the fonts tab, and a language pack on the language tab.
+	# Both buttons use the small dialog button style of the official plugins
+	# page, at its positions.
 	visible
 	sprite "ui/dialog cancel"
 		center -220 210

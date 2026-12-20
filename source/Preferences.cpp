@@ -53,6 +53,10 @@ namespace {
 	// directory. Empty means the engine-only content is used.
 	string gameDataPackage;
 
+	// The active language pack, i.e. the folder or archive inside the language
+	// directory. Empty means the engine's own text (English) is used.
+	string languagePack;
+
 	// Strings for ammo expenditure:
 	const string EXPEND_AMMO = "Escorts expend ammo";
 	const string FRUGAL_ESCORTS = "Escorts use ammo frugally";
@@ -339,6 +343,8 @@ void Preferences::Load()
 			textAlignmentIndex = clamp<int>(node.Value(1), 0, TEXT_ALIGNMENT_SETTINGS.size() - 1);
 		else if(key == "game data package")
 			gameDataPackage = hasValue ? node.Token(1) : "";
+		else if(key == "language pack")
+			languagePack = hasValue ? node.Token(1) : "";
 #ifdef _WIN32
 		else if(key == "Title bar theme")
 			titleBarThemeIndex = clamp<int>(node.Value(1), 0, TITLE_BAR_THEME_SETTINGS.size() - 1);
@@ -456,6 +462,7 @@ void Preferences::Save()
 	out.Write("Text alignment", textAlignmentIndex);
 	out.Write("previous saves", previousSaveCount);
 	out.Write("game data package", gameDataPackage);
+	out.Write("language pack", languagePack);
 #ifdef _WIN32
 	if(WinVersion::SupportsDarkTheme())
 		out.Write("Title bar theme", titleBarThemeIndex);
@@ -495,6 +502,21 @@ const string &Preferences::GameDataPackage()
 void Preferences::SetGameDataPackage(const string &package)
 {
 	gameDataPackage = package;
+	Preferences::Save();
+}
+
+
+
+const string &Preferences::LanguagePack()
+{
+	return languagePack;
+}
+
+
+
+void Preferences::SetLanguagePack(const string &pack)
+{
+	languagePack = pack;
 	Preferences::Save();
 }
 

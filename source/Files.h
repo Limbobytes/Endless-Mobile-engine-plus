@@ -46,6 +46,8 @@ public:
 	static const std::filesystem::path &GameDataPackages();
 	// The directory where the player's own fonts are imported.
 	static const std::filesystem::path &UserFonts();
+	// The directory where language packs are imported, as folders or zips.
+	static const std::filesystem::path &UserLanguages();
 	static const std::filesystem::path &Tests();
 
 	// Get a list of all regular files in the given directory.

@@ -15,6 +15,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "WrappedText.h"
 
+#include "../LanguagePacks.h"
 #include "DisplayText.h"
 #include "Font.h"
 #include "Utf8.h"
@@ -242,7 +243,7 @@ void WrappedText::Draw(const Point &topLeft, const Color &color) const
 				if(pos.Y() < topLeft.Y() || pos.Y() > maxY)
 					continue;
 			}
-			font->Draw(text.c_str() + w.Index(), pos, color);
+			font->Draw(string(text.data() + w.Index(), w.Length()), pos, color);
 		}
 
 	}
@@ -254,10 +255,11 @@ void WrappedText::Draw(const Point &topLeft, const Color &color) const
 		for(size_t i = 0; i < words.size(); ++i)
 		{
 			const Word &w = words[i];
+			const string word(text.data() + w.Index(), w.Length());
 			if(h == w.y && (i != words.size() - 1 && w.y == words[i + 1].y))
-				font->Draw(text.c_str() + w.Index(), w.Pos() + topLeft, color);
+				font->Draw(word, w.Pos() + topLeft, color);
 			else
-				font->Draw({text.c_str() + w.Index(), {wrapWidth, truncate}}, w.Pos() + topLeft, color);
+				font->Draw({word, {wrapWidth, truncate}}, w.Pos() + topLeft, color);
 			h = w.y;
 		}
 	}
@@ -303,6 +305,13 @@ size_t WrappedText::Word::Index() const
 
 
 
+size_t WrappedText::Word::Length() const
+{
+	return length;
+}
+
+
+
 Point WrappedText::Word::Pos() const
 {
 	return Point(x, y);
@@ -316,8 +325,13 @@ void WrappedText::SetText(const char *it, size_t length)
 	// underlying text buffer changes.
 	words.clear();
 
-	// Reallocate that buffer.
-	text.assign(it, length);
+	// Display-only language hook: translate the whole string before it is split
+	// into words, so the wrapped text is measured and drawn in the target
+	// language. This buffer is used for display only; no stored string or game
+	// logic is affected.
+	const string source(it, length);
+	const string &translated = LanguagePacks::Translate(source);
+	text.assign(translated.data(), translated.length());
 }
 
 
@@ -361,9 +375,11 @@ void WrappedText::Wrap()
 		if(codepoint <= ' ' && traversingWord)
 		{
 			traversingWord = false;
-			// Break the string at this point, and measure the word's width.
-			text[codepointStart] = '\0';
-			const int width = font->Width(text.c_str() + word.index);
+			// Record the word's byte length and measure its width. Words keep
+			// explicit lengths instead of null terminators, so no bytes of the
+			// text are ever overwritten at a word boundary.
+			word.length = codepointStart - word.index;
+			const int width = font->Width(text.data() + word.index, word.length);
 			if(word.x + width > wrapWidth)
 			{
 				// If adding this word would overflow the length of the line,
@@ -383,13 +399,13 @@ void WrappedText::Wrap()
 
 		// CJK text has no spaces between words: a line break opportunity exists
 		// between two ideographs, and at the boundary between CJK text and
-		// other text. Break the current word before this code point.
+		// other text. Break the current word before this code point. The code
+		// point itself is left intact: it starts the next word (recorded below).
 		if(traversingWord && codepoint > ' ' && IsBreakBoundary(lastCodepoint, codepoint))
 		{
 			traversingWord = false;
-			if(codepointStart < text.size())
-				text[codepointStart] = '\0';
-			const int width = font->Width(text.c_str() + word.index);
+			word.length = codepointStart - word.index;
+			const int width = font->Width(text.data() + word.index, word.length);
 			if(word.x + width > wrapWidth)
 			{
 				word.y += lineHeight;
@@ -431,7 +447,8 @@ void WrappedText::Wrap()
 	// Handle the final word.
 	if(traversingWord)
 	{
-		const int width = font->Width(text.c_str() + word.index);
+		word.length = text.size() - word.index;
+		const int width = font->Width(text.data() + word.index, word.length);
 		if(word.x + width > wrapWidth)
 		{
 			// If adding this word would overflow the length of the line,
