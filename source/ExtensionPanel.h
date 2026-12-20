@@ -97,6 +97,9 @@ private:
 	// Selection state of the data package tab.
 	std::string selectedPackage;
 	std::string activePackage;
+	// The committed package when the panel opened; the restart indicator
+	// compares against it, so mere selection never looks like a change.
+	std::string startupActivePackage;
 	int packageIndex = 0;
 
 	// Selection state of the font tab.

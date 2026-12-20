@@ -85,6 +85,7 @@ public:
 	// them.
 	static bool SwitchRole(const std::string &name);
 
-	// Whether any font's enabled state or role changed since launched.
+	// Whether the registry has changes pending for the next restart: a font
+	// turned on or off, a role switched, or a font imported.
 	static bool HasChanged();
 };

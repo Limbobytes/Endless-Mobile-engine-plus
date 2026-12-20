@@ -1,2 +1,0 @@
-name "Endless Sky High DPI"
-about "Double resolution graphics, built into the engine. Can be turned off in the preferences (Graphics)."

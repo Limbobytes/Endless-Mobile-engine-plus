@@ -62,6 +62,15 @@ ExtensionPanel::ExtensionPanel()
 	listClip = make_unique<RenderBuffer>(listBox.Dimensions());
 
 	activePackage = Preferences::GameDataPackage();
+	// The package the game loaded at startup: the configured one, if it still
+	// exists. A stale configuration counts as no active package; clear it in
+	// the saved preferences too, so it does not come back.
+	if(!activePackage.empty() && !DataPackages::Find(activePackage))
+	{
+		activePackage.clear();
+		Preferences::SetGameDataPackage(activePackage);
+	}
+	startupActivePackage = activePackage;
 	selectedPackage = activePackage;
 	Refresh();
 }
@@ -159,9 +168,15 @@ void ExtensionPanel::DrawPackages()
 		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
 			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
 		if(displayed)
-			AddZone(zoneBounds, [this, name]()
+			AddZone(zoneBounds, [this, name, isActive = package.isActive]()
 			{
+				// Clicking a package's checkbox turns it on or off, like the
+				// fonts' enabled-state checkboxes: turning one on replaces the
+				// previously active package (only one can be active at a time).
+				// The change takes effect after a restart.
 				selectedPackage = name;
+				activePackage = isActive ? string() : name;
+				Preferences::SetGameDataPackage(activePackage);
 				Refresh();
 			});
 
@@ -534,6 +549,19 @@ bool ExtensionPanel::Scroll(double dx, double dy)
 
 void ExtensionPanel::Refresh()
 {
+	// A configured package that no longer exists is not active; clear the
+	// stale entry so it does not come back or look like a pending change.
+	if(!activePackage.empty() && !DataPackages::Find(activePackage))
+	{
+		activePackage.clear();
+		Preferences::SetGameDataPackage(activePackage);
+	}
+
+	// The restart indicator covers every pending change in the panel: the data
+	// package activation and the font states. Mere selection of a package is
+	// not a change.
+	needsRestart = (activePackage != startupActivePackage) || FontRegistry::HasChanged();
+
 	if(page == 'd')
 	{
 		int count = static_cast<int>(DataPackages::List().size());
@@ -555,7 +583,6 @@ void ExtensionPanel::Refresh()
 		if(!found)
 			selectedPackage.clear();
 
-		needsRestart = (selectedPackage != activePackage);
 		listScroll.SetMaxValue(max(0, count * ROW_HEIGHT - static_cast<int>(listBox.Height())));
 		RenderPackageDescription();
 	}
@@ -623,7 +650,8 @@ void ExtensionPanel::RenderPackageDescription()
 
 	// The import instructions are always shown at the end.
 	text += "\nImport: place data package folders or .zip archives in the game data folder, "
-		"then restart the game. Only one package can be active at a time.";
+		"then restart the game. Only one package can be active at a time; click a "
+		"package's checkbox to activate it.";
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -710,14 +738,10 @@ void ExtensionPanel::ActivatePackage()
 	if(page != 'd' || selectedPackage.empty())
 		return;
 	if(selectedPackage == activePackage)
-	{
-		needsRestart = false;
 		return;
-	}
 
 	activePackage = selectedPackage;
 	Preferences::SetGameDataPackage(activePackage);
-	needsRestart = true;
 	Refresh();
 }
 

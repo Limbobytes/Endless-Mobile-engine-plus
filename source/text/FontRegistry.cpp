@@ -54,6 +54,23 @@ namespace {
 		return built;
 	}
 
+	// Whether the player switched a font's role or imported a font since the
+	// game launched. Roles have no session-start snapshot to compare against
+	// (the loaded role is the persisted one), and an import invalidates the
+	// state cache, so neither is visible to the enabled-state comparison in
+	// HasChanged(); remember them here instead.
+	bool &RolesChanged()
+	{
+		static bool changed = false;
+		return changed;
+	}
+
+	bool &Imported()
+	{
+		static bool imported = false;
+		return imported;
+	}
+
 	// The (mutable) storage of the font entries.
 	vector<FontEntry> &EntriesStorage()
 	{
@@ -379,6 +396,7 @@ bool FontRegistry::SwitchRole(const string &name)
 				return false;
 			States()[entry.stem].role = RoleOf(entry) == "priority" ? "base" : "priority";
 			SaveStates();
+			RolesChanged() = true;
 			return true;
 		}
 
@@ -429,6 +447,7 @@ bool FontRegistry::ImportFontData(const string &fileName, const string &data)
 		States()[stem].enabled = true;
 	SaveStates();
 	Invalidate();
+	Imported() = true;
 	return true;
 }
 
@@ -480,5 +499,5 @@ bool FontRegistry::HasChanged()
 	for(const auto &it : States())
 		if(it.second.enabled != it.second.current)
 			return true;
-	return false;
+	return RolesChanged() || Imported();
 }

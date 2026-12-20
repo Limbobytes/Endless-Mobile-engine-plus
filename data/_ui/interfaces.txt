@@ -1486,10 +1486,6 @@ interface "extensions"
 		from 250 -244 to 10 184
 	sprite "ui/very wide button"
 		center -214 210
-	visible if "show data"
-	button a "Activate"
-		center -254 210
-		dimensions 120 30
 	visible if "show fonts"
 	button i "_Import..."
 		center -214 210
