@@ -6,7 +6,9 @@ project(endless_mobile)
 # standard directly instead.
 # set(CMAKE_CXX_STANDARD 20 CACHE STRING "")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++2a")
-set(CMAKE_C_FLAGS "${CMAKE_CXX_FLAGS} -std=c11")
+# Base on CMAKE_C_FLAGS (not CXX): basing on CXX clobbers command-line C
+# flags (cross-compile --target, include overrides) for all C compilations.
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c11")
 
 # SDL requires c89 compliance, but their android code is written against
 # C99. This isn't fixed until 2.30
@@ -41,6 +43,14 @@ OPTION(ALSOFT_RTKIT OFF)
 set(LIBTYPE STATIC)
 add_definitions("-DAL_LIBTYPE_STATIC")
 add_subdirectory(openal-soft-1.22.0  EXCLUDE_FROM_ALL)
+
+# FreeType for TTF font rendering (vendored source; static, no optional codecs).
+set(FT_DISABLE_ZLIB ON)
+set(FT_DISABLE_BZIP2 ON)
+set(FT_DISABLE_PNG ON)
+set(FT_DISABLE_HARFBUZZ ON)
+set(FT_DISABLE_BROTLI ON)
+add_subdirectory(freetype EXCLUDE_FROM_ALL)
 
 OPTION(SDL_STATIC_PIC "" ON)
 set(SDL_SHARED OFF) # doesn't seem to work right... For now passing in via gradle
@@ -316,7 +326,12 @@ target_link_libraries(main
    png_static
    z
    jpeg-static
+   freetype
    GLESv3
+   EGL
+   android
+   log
+   dl
 )
 
 

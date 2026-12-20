@@ -334,7 +334,8 @@ bool LoadPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	{
 		// import a pilot
 		AndroidFile f;
-		std::string data = f.GetFile("Import save file");
+		std::string name;
+		std::string data = f.GetFile("Import save file", "text/plain", name);
 
 		if (!data.empty())
 		{

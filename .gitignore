@@ -6,3 +6,12 @@ sounds/
 android/app/src/main/assets/endless-sky-data/images/
 android/app/src/main/assets/endless-sky-data/sounds/
 android/app/build/
+
+# APK build outputs and re-extractable/re-patchable third-party trees.
+android/app/jni/build-arm64/
+android/app/jni/src/build-arm64/
+android/app/jni/src/SDL2-2.0.20/
+android/build-apk/*
+!android/build-apk/build-native.sh
+!android/build-apk/make-apk.sh
+!android/build-apk/test.keystore
