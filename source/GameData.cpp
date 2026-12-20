@@ -1036,8 +1036,15 @@ map<string, shared_ptr<ImageSet>> GameData::FindImages()
 	map<string, shared_ptr<ImageSet>> images;
 
 	// The engine's own interface images are never overridden by the active data
-	// package, even when the package ships its own copy of them.
+	// package, even when the package ships its own copy of them. Only the image
+	// directories the engine actually carries are protected: a trimmed engine
+	// relies on the package for the rest (star, icon, planet, ship, ...).
 	const filesystem::path &packagePath = DataPackages::ActivePath();
+
+	vector<string> engineImageDirs;
+	if(!packagePath.empty())
+		for(const auto &dir : Files::ListDirectories(Files::Resources() / "images"))
+			engineImageDirs.push_back(dir.filename().string());
 
 	for(const auto &source : sources)
 	{
@@ -1051,9 +1058,10 @@ map<string, shared_ptr<ImageSet>> GameData::FindImages()
 		{
 			if(isPackage)
 			{
+				const string topDir = *path.lexically_relative(directoryPath).begin();
 				bool isEngineImage = false;
-				for(const auto &part : path.lexically_relative(directoryPath))
-					if(part == "_menu" || part == "ui" || part == "icon" || part == "star")
+				for(const auto &dir : engineImageDirs)
+					if(dir == topDir)
 					{
 						isEngineImage = true;
 						break;
