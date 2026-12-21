@@ -97,6 +97,11 @@ namespace {
 	// Add a random commodity from the list to the ship's cargo.
 	void AddRandomCommodity(Ship &ship, int freeSpace, const vector<string> &commodities)
 	{
+		// Without a commodity registry there is nothing to pick; skip gracefully
+		// instead of indexing out of bounds (a package missing commodities.txt
+		// would otherwise crash every NPC cargo spawn).
+		if(GameData::Commodities().empty())
+			return;
 		int index = Random::Int(GameData::Commodities().size());
 		if(!commodities.empty())
 		{

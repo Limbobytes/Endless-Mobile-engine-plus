@@ -641,7 +641,16 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 		}
 		else if(key == "trade")
 		{
-			if(overwrite)
+			// The trade node aggregates into one global economy object: resetting
+			// it would wipe the entire commodity registry (e.g. the base
+			// commodities defined by commodities.txt). Language-pack files are
+			// wholesale-overwrite translation overlays, and a translated copy of a
+			// file that merely contains a trade node (such as a jobs file defining
+			// faction-specific trade) must not erase that registry — trade content
+			// is identifiers only, never translatable text. For language-pack
+			// sources the node is therefore appended instead (Trade::Load
+			// deduplicates by name), leaving the registry intact.
+			if(overwrite && !fromLanguagePack)
 				trade = Trade();
 			trade.Load(node);
 		}
