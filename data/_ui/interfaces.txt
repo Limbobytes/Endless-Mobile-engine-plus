@@ -1437,7 +1437,7 @@ interface "gamerules"
 
 
 interface "extensions"
-	sprite "ui/settings two buttons"
+	sprite "ui/settings three buttons"
 		center -337 -180
 	sprite "ui/settings keys box"
 		center -350 102
