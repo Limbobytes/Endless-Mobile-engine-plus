@@ -1,5 +1,6 @@
 Welcome to Endless Sky!
 version 0.11.2
+last supported data version: 0.11.2
 
 The player's manual and other
 resources are available at:
@@ -544,4 +545,3 @@ creating, managing, and hosting
 the ESLauncher, nightly, &
 continuous builds that make so
 much of this work possible.
-# last supported data version: 0.11.2
