@@ -98,8 +98,13 @@ namespace {
 		}
 		if(zipPath.extension() == ".zip" && is_regular_file(zipPath))
 		{
-			/// Limit the number of open zip files to one per thread to avoid having too many files open.
-			OPEN_ZIP_FILES.clear();
+			/// Keep a bounded number of zips open per thread: alternating access
+			/// between, e.g., a data package archive and a language pack archive
+			/// would otherwise reopen and re-index one of them on every switch.
+			/// The bound keeps the file descriptor count in check; when the cache
+			/// is full, the entry that has been open longest is evicted.
+			if(OPEN_ZIP_FILES.size() >= 8)
+				OPEN_ZIP_FILES.erase(OPEN_ZIP_FILES.begin());
 			return OPEN_ZIP_FILES.emplace(zipPath, make_shared<ZipFile>(zipPath)).first->second;
 		}
 
