@@ -206,11 +206,16 @@ int main(int argc, char *argv[])
 		if(printData)
 		{
 			PrintData::Print(argv, player);
+			// Mark a clean exit: console runs never reach the LOADED state, and
+			// a stale DATA state would make the next launch report a phantom
+			// "previous loading crashed" and force reduced graphics.
+			CrashState::Set(CrashState::EXITED);
 			return 0;
 		}
 		if(printTests)
 		{
 			PrintTestsTable();
+			CrashState::Set(CrashState::EXITED);
 			return 0;
 		}
 
