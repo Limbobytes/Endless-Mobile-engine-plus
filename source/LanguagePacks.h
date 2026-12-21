@@ -15,7 +15,9 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -121,6 +123,14 @@ public:
 	// The number of translation entries the pack provides, read from its
 	// translations file. Used by the manager's description; not cached.
 	static int CountEntries(const Pack &pack);
+
+	// Collect every code point used by the active pack's translated content:
+	// the manifest plus all bytes of its data/ and engine/ text files, decoded
+	// as UTF-8. The engine uses this to warm its glyph cache during the loading
+	// screen, so in-game text never pays the cost of rasterizing a new glyph
+	// mid-frame. Non-BMP code points are skipped, as the font backend does not
+	// support them; code points already cached are simply not re-rasterized.
+	static void CollectCodepoints(std::set<std::uint32_t> &codepoints);
 
 	// Translate a display string: the active pack's translation if it has one,
 	// otherwise the string itself. This is the display-only hook used by the

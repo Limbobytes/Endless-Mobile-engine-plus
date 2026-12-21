@@ -19,6 +19,10 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "LoadingCircle.h"
 
+#include <chrono>
+#include <cstdint>
+#include <set>
+
 class Conversation;
 class PlayerInfo;
 class TaskQueue;
@@ -38,6 +42,11 @@ public:
 
 
 private:
+	// Warm the glyph cache for the active language pack's translated content,
+	// a time-budgeted batch per call, so in-game text never rasterizes a new
+	// glyph mid-frame. No-op when no pack is active or the cache is warm.
+	void WarmGlyphs();
+
 	PlayerInfo &player;
 	TaskQueue &queue;
 	const Conversation &conversation;
@@ -46,4 +55,14 @@ private:
 
 	double progress = 0;
 	LoadingCircle loadingCircle;
+
+	// The code points of the active pack's translated content to warm, the
+	// position within them, and the warm-up state.
+	std::set<std::uint32_t> glyphCodepoints;
+	std::set<std::uint32_t>::const_iterator glyphIt;
+	bool glyphCorpusBuilt = false;
+	bool glyphWarmed = true;
+	size_t glyphsWarmed = 0;
+	double glyphProgress = 1.;
+	std::chrono::steady_clock::time_point glyphWarmStart;
 };

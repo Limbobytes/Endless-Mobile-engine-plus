@@ -22,6 +22,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "DialogPanel.h"
 #include "GameData.h"
 #include "image/MaskManager.h"
+#include "LanguagePacks.h"
+#include "Logger.h"
 #include "MenuAnimationPanel.h"
 #include "MenuPanel.h"
 #include "PlayerInfo.h"
@@ -29,9 +31,24 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "image/SpriteSet.h"
 #include "shader/StarField.h"
 #include "TaskQueue.h"
+#include "text/Font.h"
+#include "text/FontSet.h"
 #include "UI.h"
 
 #include "opengl.h"
+
+#include <algorithm>
+#include <chrono>
+
+using namespace std;
+
+namespace {
+	// The wall-clock budget, in milliseconds, for rasterizing glyphs within a
+	// single loading frame. The loading circle is all that is drawn while
+	// loading, so most of each frame is free; the budget keeps the circle
+	// updating smoothly while the glyph cache warms up.
+	constexpr int64_t GLYPH_PRELOAD_BUDGET_MS = 15;
+}
 
 
 
@@ -45,12 +62,67 @@ GameLoadingPanel::GameLoadingPanel(PlayerInfo &player, TaskQueue &queue, const C
 
 
 
+void GameLoadingPanel::WarmGlyphs()
+{
+	if(!glyphCorpusBuilt)
+	{
+		glyphCorpusBuilt = true;
+		LanguagePacks::CollectCodepoints(glyphCodepoints);
+		glyphIt = glyphCodepoints.begin();
+		glyphWarmStart = std::chrono::steady_clock::now();
+		glyphWarmed = glyphCodepoints.empty();
+		if(glyphWarmed)
+			return;
+	}
+	if(glyphWarmed)
+		return;
+
+	// Rasterize as many code points as fit in the frame's budget, at both font
+	// sizes, so neither the first draw nor the first measurement of a piece of
+	// text has to render glyphs on the main thread.
+	const auto stepStart = std::chrono::steady_clock::now();
+	while(glyphIt != glyphCodepoints.end())
+	{
+		FontSet::Get(Font::SIZE_14).PreloadGlyph(*glyphIt);
+		FontSet::Get(Font::SIZE_18).PreloadGlyph(*glyphIt);
+		++glyphIt;
+		++glyphsWarmed;
+
+		const int64_t elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now() - stepStart).count();
+		if(elapsed >= GLYPH_PRELOAD_BUDGET_MS)
+			break;
+	}
+	glyphProgress = static_cast<double>(glyphsWarmed) / static_cast<double>(glyphCodepoints.size());
+
+	if(glyphIt == glyphCodepoints.end())
+	{
+		glyphWarmed = true;
+		glyphProgress = 1.;
+
+		const int64_t totalMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now() - glyphWarmStart).count();
+		string packName;
+		if(const LanguagePacks::Pack *pack = LanguagePacks::Active())
+			packName = pack->displayName;
+		Logger::Log("Warmed the glyph cache for the language pack \"" + packName + "\": "
+			+ to_string(glyphsWarmed) + " code points in " + to_string(totalMs) + " ms.",
+			Logger::Level::INFO);
+	}
+}
+
+
+
 void GameLoadingPanel::Step()
 {
-	progress = GameData::GetProgress();
+	WarmGlyphs();
+
+	// The loading circle tracks the slowest component: data loading or glyph
+	// warm-up. With no language pack active, glyphProgress stays 1.
+	progress = std::min(GameData::GetProgress(), glyphProgress);
 
 	queue.ProcessSyncTasks();
-	if(GameData::IsLoaded())
+	if(GameData::IsLoaded() && glyphWarmed)
 	{
 		// Now that we have finished loading all the basic sprites and sounds, we can look for invalid file paths,
 		// e.g. due to capitalization errors or other typos.

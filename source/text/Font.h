@@ -89,6 +89,15 @@ public:
 	// Get the width of the text while accounting for the desired layout and truncation strategy.
 	int FormattedWidth(const DisplayText &text, char after = ' ') const;
 
+	// Rasterize and cache the glyph for a code point without drawing it, so
+	// the first display of the code point does not pay the rendering cost.
+	// Used to warm the glyph cache for a language pack's content while the
+	// game loads.
+	void PreloadGlyph(std::uint32_t codepoint) const
+	{
+		GetGlyph(codepoint);
+	}
+
 	int Height() const noexcept;
 
 	int Space() const noexcept;

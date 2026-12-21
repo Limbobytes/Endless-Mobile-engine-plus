@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameVersion.h"
 #include "Logger.h"
 #include "Preferences.h"
+#include "text/Utf8.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -312,6 +313,40 @@ int LanguagePacks::CountEntries(const Pack &pack)
 				++count;
 	}
 	return count;
+}
+
+
+
+void LanguagePacks::CollectCodepoints(std::set<std::uint32_t> &codepoints)
+{
+	const Pack *pack = Active();
+	if(!pack)
+		return;
+
+	// Every text file of the pack may be displayed: the manifest can name the
+	// pack in the target language, data/ holds the translated content files,
+	// and engine/ holds the dictionary values. A missing directory simply
+	// yields no files.
+	auto Scan = [&codepoints](const filesystem::path &file)
+	{
+		const string data = Files::Read(file);
+		for(size_t pos = 0; pos < data.size(); )
+		{
+			const char32_t c = Utf8::DecodeCodePoint(data, pos);
+			if(pos == string::npos)
+				break;
+			// Skip ASCII (already cached at startup) and invalid or non-BMP
+			// code points (which the font backend cannot render anyway).
+			if(c > 0x7F && c <= 0xFFFF)
+				codepoints.insert(c);
+		}
+	};
+
+	Scan(pack->path / MANIFEST_NAME);
+	for(const auto &root : {pack->path / "data", pack->path / "engine"})
+		for(const auto &file : Files::RecursiveList(root))
+			if(file.extension() == ".txt")
+				Scan(file);
 }
 
 
