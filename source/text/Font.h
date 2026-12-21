@@ -114,6 +114,12 @@ private:
 		FT_Face face = nullptr;
 	};
 
+	// Detect a face whose glyphs render at an extreme size relative to its em
+	// and rescale it to compensate, warning about the change. The measured
+	// baseline and the correction bounds live with the implementation in
+	// Font.cpp.
+	void FixExtremeFontSize(FontFace &face, int renderSize);
+
 	// Returns the metrics and atlas placement of a glyph, rendering it on first
 	// use. Returns an empty glyph if no font provides the code point.
 	const GlyphCache &GetGlyph(std::uint32_t codepoint) const;

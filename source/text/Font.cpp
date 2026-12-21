@@ -19,6 +19,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "../Color.h"
 #include "DisplayText.h"
 #include "../Files.h"
+#include "Format.h"
 #include "../GameData.h"
 #include "../LanguagePacks.h"
 #include "../Logger.h"
@@ -39,6 +40,23 @@ namespace {
 	bool showUnderlines = false;
 	// Offset of a doubled underline, in logical pixels.
 	const float UNDERLINE_OFFSET = 2.f;
+
+	// Measured baseline for a "normal" text size: in well-designed fonts the
+	// outline height of a lowercase "n" is about 0.53 em (Ubuntu 0.531, Droid
+	// Sans Fallback 0.547, WenQuanYi Micro Hei 0.546, Google Sans 0.526).
+	// Fonts far outside this band render text at an extreme visual size: a
+	// decorative font was measured at 0.28 em (text at nearly half the normal
+	// size) and a script font at 0.84 em with 1.5 em advances (oversized,
+	// overlapping text). The band leaves room for legitimately small
+	// x-heights (a monospace system font measures 0.38 em and passes). Such
+	// faces get their pixel size rescaled by REF_GLYPH_RATIO / measured ratio,
+	// with the factor clamped so a pathological font can neither vanish nor
+	// blow up the glyph atlas.
+	constexpr double REF_GLYPH_RATIO = 0.53;
+	constexpr double MIN_GLYPH_RATIO = 0.35;
+	constexpr double MAX_GLYPH_RATIO = 0.70;
+	constexpr double MIN_FIX_FACTOR = 0.5;
+	constexpr double MAX_FIX_FACTOR = 2.5;
 
 	FT_Library ftLibrary = nullptr;
 
@@ -159,7 +177,10 @@ void Font::Load(const vector<FontSource> &faces, int size)
 			face.face = nullptr;
 		}
 		else
+		{
 			FT_Set_Pixel_Sizes(face.face, 0, renderSize);
+			FixExtremeFontSize(face, renderSize);
+		}
 	}
 
 	if(!this->faces.empty())
@@ -185,6 +206,40 @@ void Font::Load(const vector<FontSource> &faces, int size)
 	}
 
 	SetUpShader();
+}
+
+
+
+void Font::FixExtremeFontSize(FontFace &faceEntry, int renderSize)
+{
+	FT_Face face = faceEntry.face;
+	if(!face)
+		return;
+
+	// Probe with a lowercase "n": essentially every font, including the CJK
+	// fallback faces, carries Latin glyphs. A face without one is left alone
+	// rather than guessed at from a different reference character.
+	FT_UInt index = FT_Get_Char_Index(face, 'n');
+	if(!index)
+		return;
+	if(FT_Load_Glyph(face, index, FT_LOAD_DEFAULT))
+		return;
+
+	// The glyph's height in rendered pixels, as a fraction of the em size.
+	double ratio = face->glyph->metrics.height / 64.0 / renderSize;
+	if(ratio >= MIN_GLYPH_RATIO && ratio <= MAX_GLYPH_RATIO)
+		return;
+
+	double factor = clamp(REF_GLYPH_RATIO / ratio, MIN_FIX_FACTOR, MAX_FIX_FACTOR);
+	int newSize = max(1, static_cast<int>(lround(renderSize * factor)));
+	FT_Set_Pixel_Sizes(face, 0, newSize);
+
+	Logger::Log("Font \"" + faceEntry.path.filename().string()
+		+ "\" renders text at an extreme size (\"n\" height "
+		+ Format::Number(ratio, 2) + " em, expected about "
+		+ Format::Number(REF_GLYPH_RATIO, 2) + " em); scaled it "
+		+ Format::Number(factor, 2) + "x to compensate.",
+		Logger::Level::WARNING);
 }
 
 
