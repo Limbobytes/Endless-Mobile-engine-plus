@@ -28,6 +28,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Information.h"
 #include "Interface.h"
+#include "LanguagePacks.h"
 #include "shader/LineShader.h"
 #include "LogbookPanel.h"
 #include "Messages.h"
@@ -235,24 +236,28 @@ bool ShipInfoPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command,
 		if(amount)
 		{
 			GetUI().Push(DialogPanel::RequestPositiveInteger(this, &ShipInfoPanel::DumpCommodities,
-				"How many tons of " + Format::LowerCase(selectedCommodity)
-					+ " do you want to jettison?", amount));
+				LocalizeFormat("How many tons of %s do you want to jettison?",
+					Format::LowerCase(selectedCommodity)),
+				amount));
 		}
 		else if(plunderAmount > 0 && selectedPlunder->Get("installable") < 0.)
 		{
 			GetUI().Push(DialogPanel::RequestPositiveInteger(this, &ShipInfoPanel::DumpPlunder,
-				"How many tons of " + Format::LowerCase(selectedPlunder->DisplayName())
-					+ " do you want to jettison?", plunderAmount));
+				LocalizeFormat("How many tons of %s do you want to jettison?",
+					Format::LowerCase(selectedPlunder->DisplayName())),
+				plunderAmount));
 		}
 		else if(plunderAmount == 1)
 		{
 			GetUI().Push(DialogPanel::CallFunctionIfOk(this, &ShipInfoPanel::Dump,
-				"Are you sure you want to jettison a " + selectedPlunder->DisplayName() + "?"));
+				LocalizeFormat("Are you sure you want to jettison a %s?",
+					selectedPlunder->DisplayName())));
 		}
 		else if(plunderAmount > 1)
 		{
 			GetUI().Push(DialogPanel::RequestPositiveInteger(this, &ShipInfoPanel::DumpPlunder,
-				"How many " + selectedPlunder->PluralName() + " do you want to jettison?",
+				LocalizeFormat("How many %s do you want to jettison?",
+					selectedPlunder->PluralName()),
 				plunderAmount));
 		}
 		else if(commodities)

@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "GameData.h"
 #include "Hardpoint.h"
+#include "LanguagePacks.h"
 #include "Mission.h"
 #include "Outfit.h"
 #include "Planet.h"
@@ -1365,8 +1366,8 @@ void OutfitterPanel::DrawButtons()
 		{
 			creditsTooltip.SetZone(creditsBox);
 			creditsTooltip.SetText(Format::CreditString(player.Accounts().Credits(), false) + '\n' +
-				Format::MassString(player.Cargo().Free()) + " free out of " +
-				Format::MassString(player.Cargo().Size()) + " total capacity", true);
+				Format::MassString(player.Cargo().Free()) + Localize(" free out of ") +
+				Format::MassString(player.Cargo().Size()) + Localize(" total capacity"), true);
 			creditsTooltip.Draw();
 		}
 	}

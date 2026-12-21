@@ -31,6 +31,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Information.h"
 #include "Interface.h"
+#include "LanguagePacks.h"
 #include "shader/LineShader.h"
 #include "Mission.h"
 #include "Planet.h"
@@ -411,7 +412,7 @@ bool MissionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, 
 	{
 		if(acceptedIt != accepted.end() && acceptedIt->IsVisible())
 			GetUI().Push(DialogPanel::CallFunctionIfOk(this, &MissionPanel::AbortMission,
-				"Abort mission \"" + acceptedIt->DisplayName() + "\"?"));
+				LocalizeFormat("Abort mission \"%s\"?", acceptedIt->DisplayName())));
 		if(returnGamepadCursorToAvailableMissions)
 		{
 			if(availableIt != available.end() || SelectAnyMission())

@@ -29,6 +29,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "GameData.h"
 #include "GamerulesPanel.h"
+#include "LanguagePacks.h"
 #include "Information.h"
 #include "Interface.h"
 #include "MainPanel.h"
@@ -275,8 +276,9 @@ bool LoadPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		sound = UI::UISound::NONE;
 		GetUI().Push(DialogPanel::RequestStringWithValidation(this, &LoadPanel::DeletePilot,
 			[this](const string &pilot) { return pilot == loadedInfo.Name(); },
-			"Are you sure you want to delete the selected pilot, \"" + loadedInfo.Name()
-				+ "\", and all their saved games?\n\n(This will permanently delete the pilot data.)\n"
+			LocalizeFormat("Are you sure you want to delete the selected pilot, \"%s\", and all their saved games?",
+				loadedInfo.Name())
+				+ "\n\n(This will permanently delete the pilot data.)\n"
 				+ "Confirm the name of the pilot you want to delete."));
 	}
 	else if(key == 'a' && !player.IsDead() && player.IsLoaded())
@@ -297,8 +299,8 @@ bool LoadPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 		string fileName = selectedFile.substr(selectedFile.rfind('/') + 1);
 		if(fileName != selectedPilot->Identifier() + ".txt")
 			GetUI().Push(DialogPanel::CallFunctionIfOk(this, &LoadPanel::DeleteSave,
-				"Are you sure you want to delete the selected saved game file, \""
-					+ selectedFile + "\"?"));
+				LocalizeFormat("Are you sure you want to delete the selected saved game file, \"%s\"?",
+					selectedFile)));
 	}
 	else if((key == 'l' || key == 'e') && selectedPilot)
 	{
@@ -592,8 +594,10 @@ void LoadPanel::SnapshotCallback(const string &name)
 	if(Files::Exists(to) && suffix != nameToConfirm)
 	{
 		nameToConfirm = suffix;
-		GetUI().Push(DialogPanel::RequestString(this, &LoadPanel::SnapshotCallback, "Warning: \"" + suffix
-			+ "\" is being used for an existing snapshot.\nOverwrite it?", suffix));
+		GetUI().Push(DialogPanel::RequestString(this, &LoadPanel::SnapshotCallback,
+			LocalizeFormat("Warning: \"%s\" is being used for an existing snapshot.", suffix)
+				+ "\nOverwrite it?",
+			suffix));
 	}
 	else
 		WriteSnapshot(from, to);
@@ -612,7 +616,7 @@ void LoadPanel::WriteSnapshot(const filesystem::path &sourceFile, const filesyst
 		loadedInfo.Load(Files::Saves() / selectedFile);
 	}
 	else
-		GetUI().Push(DialogPanel::Info("Error: unable to create the file \"" + snapshotName.string() + "\"."));
+		GetUI().Push(DialogPanel::Info(LocalizeFormat("Error: unable to create the file \"%s\".", snapshotName.string())));
 }
 
 

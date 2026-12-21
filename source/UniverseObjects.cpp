@@ -502,15 +502,18 @@ void UniverseObjects::LoadFile(const filesystem::path &path, const PlayerInfo &p
 		}
 		else if(key == "interface" && hasValue)
 		{
-			// A data package must never override an interface that already
-			// exists: the engine UI depends on its own definitions, and old-layout
-			// packages ship interface data at the top level of data/ (outside the
-			// _ui skip). New interface names are still accepted; they simply go
-			// unused unless the engine lacks them.
-			if(fromPackage && interfaces.Has(node.Token(1)))
+			// A data package (or a language pack) must never override an
+			// interface that already exists: the engine UI depends on its own
+			// definitions, and old-layout packages ship interface data at the top
+			// level of data/ (outside the _ui skip). Interface text is translated
+			// through the language pack's display-time dictionary instead, which
+			// leaves the layout untouched. New interface names are still accepted;
+			// they simply go unused unless the engine lacks them.
+			if((fromPackage || fromLanguagePack) && interfaces.Has(node.Token(1)))
 			{
 				Logger::Log("Skipping the interface \"" + node.Token(1)
-					+ "\" from the data package; the engine's own definition wins.",
+					+ "\" from the " + (fromLanguagePack ? "language pack" : "data package")
+					+ "; the engine's own definition wins.",
 					Logger::Level::WARNING);
 				continue;
 			}

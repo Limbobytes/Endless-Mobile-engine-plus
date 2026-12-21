@@ -328,10 +328,32 @@ void WrappedText::SetText(const char *it, size_t length)
 	// Display-only language hook: translate the whole string before it is split
 	// into words, so the wrapped text is measured and drawn in the target
 	// language. This buffer is used for display only; no stored string or game
-	// logic is affected.
+	// logic is affected. Dictionary keys are single lines, so a multi-line
+	// string (help dialogs, composed warnings) is translated line by line:
+	// its stable lines match keys, dynamic lines pass through.
 	const string source(it, length);
-	const string &translated = LanguagePacks::Translate(source);
-	text.assign(translated.data(), translated.length());
+	if(source.find('\n') == string::npos)
+	{
+		const string &translated = LanguagePacks::Translate(source);
+		text.assign(translated.data(), translated.length());
+	}
+	else
+	{
+		text.clear();
+		size_t start = 0;
+		while(start <= source.size())
+		{
+			const size_t nl = source.find('\n', start);
+			if(nl == string::npos)
+			{
+				text += LanguagePacks::Translate(source.substr(start));
+				break;
+			}
+			text += LanguagePacks::Translate(source.substr(start, nl - start));
+			text += '\n';
+			start = nl + 1;
+		}
+	}
 }
 
 
