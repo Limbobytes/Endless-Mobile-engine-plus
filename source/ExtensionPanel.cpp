@@ -324,10 +324,12 @@ void ExtensionPanel::DrawLanguages()
 			{
 				// Clicking a language pack's checkbox turns it on or off: turning
 				// one on replaces the previously active pack (only one can be
-				// active at a time). The change takes effect after a restart.
+				// active at a time). The change takes effect after a restart;
+				// activating a pack that declares `justify false` also switches
+				// the text alignment to left, at this moment only.
 				selectedLanguage = name;
 				activeLanguage = isActive ? string() : name;
-				Preferences::SetLanguagePack(activeLanguage);
+				LanguagePacks::Activate(activeLanguage);
 				// Warn (but do not block) if the pack does not match the current
 				// engine or data package versions.
 				if(!isActive)
@@ -1102,7 +1104,7 @@ void ExtensionPanel::ActivateLanguage()
 		return;
 
 	activeLanguage = selectedLanguage;
-	Preferences::SetLanguagePack(activeLanguage);
+	LanguagePacks::Activate(activeLanguage);
 	WarnIfLanguageVersionMismatch(activeLanguage);
 	Refresh();
 }

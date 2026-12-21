@@ -30,7 +30,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 // A language pack is a folder or zip archive inside the language directory
 // (Files::UserLanguages), declared by a "language pack.txt" manifest with its
 // name, language code, the engine and data version ranges it was written for,
-// and an about text. It translates the game in two parts:
+// an about text, and optionally a `justify false` flag for scripts that must
+// not be justified. It translates the game in two parts:
 //
 // - data/: translated copies of the data package's content files, in the
 //   official data format. The pack's root is loaded as an extra data source
@@ -68,6 +69,15 @@ public:
 		std::string engineMax;
 		std::string dataMin;
 		std::string dataMax;
+
+		// Whether justified paragraphs are acceptable for this language. Packs
+		// for CJK and other block scripts declare `justify false` in their
+		// manifest: justified text spreads the leftover width of every line
+		// into the gaps between words, and CJK text wraps word by character,
+		// so the stretching lands between characters and breaks those
+		// scripts. Activating such a pack switches the "Text alignment"
+		// preference to left, once, at activation (see Activate).
+		bool justifyText = true;
 
 		// Whether the pack is a compressed zip archive, read directly, instead
 		// of a folder.
@@ -109,7 +119,11 @@ public:
 	static const std::filesystem::path &ActivePath();
 
 	// Activate the pack with the given name; an empty name deactivates it.
-	// Persists the change, which takes effect after a restart.
+	// Persists the change, which takes effect after a restart. A pack
+	// declaring `justify false` additionally switches the text alignment
+	// preference to left; this happens here and only here, at the moment of
+	// activation, so no load re-applies it and the player can change the
+	// alignment freely afterwards.
 	static void Activate(const std::string &name);
 
 	// The running engine's version, e.g. "0.11.2.0".

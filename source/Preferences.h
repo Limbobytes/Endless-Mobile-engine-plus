@@ -298,6 +298,7 @@ public:
 
 	/// Text alignment override setting.
 	static void ToggleTextAlignment();
+	static void SetTextAlignment(Alignment align);
 	static Alignment GetTextAlignment();
 	static const std::string &TextAlignmentSetting();
 

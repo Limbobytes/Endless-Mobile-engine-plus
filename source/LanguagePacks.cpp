@@ -22,6 +22,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameVersion.h"
 #include "Logger.h"
 #include "Preferences.h"
+#include "text/Alignment.h"
 #include "text/Utf8.h"
 
 #include <algorithm>
@@ -174,6 +175,8 @@ const vector<LanguagePacks::Pack> &LanguagePacks::List()
 				ParseRange(node, pack.engineMin, pack.engineMax);
 			else if(key == "data")
 				ParseRange(node, pack.dataMin, pack.dataMax);
+			else if(key == "justify")
+				pack.justifyText = !(node.Token(1) == "false" || node.Token(1) == "no");
 		}
 
 		if(pack.displayName.empty())
@@ -276,6 +279,16 @@ const filesystem::path &LanguagePacks::ActivePath()
 void LanguagePacks::Activate(const string &name)
 {
 	Preferences::SetLanguagePack(name);
+
+	// A pack for a script that must not be stretched (CJK and other block
+	// scripts) declares `justify false`: activating it switches the text
+	// alignment preference to left. This happens here and only here, at the
+	// moment of activation: no load re-applies it, deactivating the pack does
+	// not touch the setting, and the player can change the alignment freely
+	// afterwards.
+	const Pack *pack = Find(name);
+	if(pack && !pack->justifyText)
+		Preferences::SetTextAlignment(Alignment::LEFT);
 }
 
 

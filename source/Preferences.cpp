@@ -1161,6 +1161,14 @@ void Preferences::ToggleTextAlignment()
 
 
 
+void Preferences::SetTextAlignment(Alignment align)
+{
+	textAlignmentIndex = clamp<int>(static_cast<int>(align), 0, static_cast<int>(TEXT_ALIGNMENT_SETTINGS.size()) - 1);
+	Preferences::Save();
+}
+
+
+
 Alignment Preferences::GetTextAlignment()
 {
 	return static_cast<Alignment>(textAlignmentIndex);
