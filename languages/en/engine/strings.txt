@@ -84,3 +84,14 @@
 "prefs.plugins.installed-restart" "Plugin installed. Endless Sky needs to be restarted."
 "prefs.plugins.removed-restart" "Plugin removed. Endless Sky needs to be restarted."
 "prefs.plugins.remove-failed" "Failed to remove plugin."
+
+# --- Bank panel (试点批 ID 化,2026-12-23) ---
+"bank.other" "Other"
+"bank.pay-extra" "[pay extra]"
+"bank.crew-salaries" "Crew Salaries"
+"bank.overdue" "(overdue)"
+"bank.maintenance" "Maintenance"
+"bank.total" "total:"
+"bank.apply" "[apply]"
+"bank.pay-extra-question" "Paying off part of this debt will reduce your daily payments and the interest that it costs you. How many extra credits will you pay?"
+"bank.borrow-how-many-credits" "Borrow how many credits?"

@@ -24,6 +24,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Information.h"
 #include "Interface.h"
+#include "LanguagePacks.h"
 #include "PlayerInfo.h"
 #include "Point.h"
 #include "Screen.h"
@@ -144,7 +145,7 @@ void BankPanel::Draw()
 		bool isLastRow = (row == mortgageRows - 1);
 		if(isLastRow && mergedMortgages)
 		{
-			table.Draw("Other");
+			table.Draw(GetString("bank.other"));
 			table.Draw(Format::AbbreviatedNumber(otherPrincipal));
 			// Skip the interest and term, because this entry represents the
 			// combination of several different mortages.
@@ -164,8 +165,8 @@ void BankPanel::Draw()
 			otherPrincipal -= mortgage.Principal();
 			otherPayment -= mortgage.Payment();
 		}
-		const Rectangle pos = table.GetTextBounds("[pay extra]");
-		table.Draw("[pay extra]");
+		const Rectangle pos = table.GetTextBounds(GetString("bank.pay-extra"));
+		table.Draw(GetString("bank.pay-extra"));
 		AddZone(pos, [this, pos]() { Click(pos.Center().X(), pos.Center().Y(), MouseButton::LEFT, 1); });
 
 		++row;
@@ -181,12 +182,12 @@ void BankPanel::Draw()
 		// Include salaries in the total daily payment.
 		totalPayment += salaries;
 
-		table.Draw("Crew Salaries");
+		table.Draw(GetString("bank.crew-salaries"));
 		// Check whether the player owes back salaries.
 		if(crewSalariesOwed)
 		{
 			table.Draw(Format::AbbreviatedNumber(crewSalariesOwed));
-			table.Draw("(overdue)");
+			table.Draw(GetString("bank.overdue"));
 			table.Advance(1);
 		}
 		else
@@ -199,11 +200,11 @@ void BankPanel::Draw()
 	{
 		totalPayment += b.maintenanceCosts;
 
-		table.Draw("Maintenance");
+		table.Draw(GetString("bank.maintenance"));
 		if(maintenanceDue)
 		{
 			table.Draw(Format::AbbreviatedNumber(maintenanceDue));
-			table.Draw("(overdue)");
+			table.Draw(GetString("bank.overdue"));
 			table.Advance(1);
 		}
 		else
@@ -230,7 +231,7 @@ void BankPanel::Draw()
 
 	// Draw the total daily payment.
 	table.Advance(3);
-	table.Draw("total:", selected);
+	table.Draw(GetString("bank.total"), selected);
 	table.Draw(Format::AbbreviatedNumber(totalPayment), unselected);
 	table.Advance();
 
@@ -254,8 +255,8 @@ void BankPanel::Draw()
 	if(qualify)
 	{
 		table.Advance(4);
-		Rectangle pos = table.GetTextBounds("[apply]");
-		table.Draw("[apply]", selected);
+		Rectangle pos = table.GetTextBounds(GetString("bank.apply"));
+		table.Draw(GetString("bank.apply"), selected);
 		AddZone(pos, [this, pos]() { Click(pos.Center().X(), pos.Center().Y(), MouseButton::LEFT, 1); });
 	}
 
@@ -286,14 +287,13 @@ bool BankPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, boo
 	else if(key == SDLK_RETURN && selectedRow < mortgageRows)
 	{
 		GetUI().Push(DialogPanel::RequestString(this, &BankPanel::PayExtra,
-			"Paying off part of this debt will reduce your daily payments and the "
-			"interest that it costs you. How many extra credits will you pay?"));
+			GetString("bank.pay-extra-question")));
 		DoHelp("bank advanced");
 	}
 	else if(key == SDLK_RETURN && qualify)
 	{
 		GetUI().Push(DialogPanel::RequestString(this, &BankPanel::NewMortgage,
-			"Borrow how many credits?"));
+			GetString("bank.borrow-how-many-credits")));
 		DoHelp("bank advanced");
 	}
 	else if(key == 'a')
