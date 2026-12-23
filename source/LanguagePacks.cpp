@@ -543,6 +543,18 @@ const string &LanguagePacks::Translate(const string &text)
 	auto it = Dictionary().find(text);
 	if(it != Dictionary().end())
 		return it->second;
+
+	// Built-in fallback: identifier-keyed strings drawn by the engine (for
+	// example interfaces.txt values migrated to stable identifiers) resolve to
+	// the built-in English when the active pack has no entry for them, instead
+	// of showing the raw identifier. English-original keys are unaffected: the
+	// built-in table holds identifiers, which never collide with drawn prose.
+	if(!BuiltinBuilt())
+		LoadBuiltin();
+	auto builtin = BuiltinStrings().find(text);
+	if(builtin != BuiltinStrings().end())
+		return builtin->second;
+
 	return text;
 }
 
