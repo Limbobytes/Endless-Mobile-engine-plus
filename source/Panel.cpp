@@ -520,7 +520,10 @@ bool Panel::DoTextInput(const string &text)
 		if(c->HasFocus())
 			return c->TextInput(text);
 	}
-	return Panel::TextInput(text);
+	// Virtual dispatch: panels that accept composed text (DialogPanel,
+	// ConversationPanel) override TextInput. A qualified base call here would
+	// bypass those overrides and silently drop every SDL_TEXTINPUT event.
+	return TextInput(text);
 }
 
 

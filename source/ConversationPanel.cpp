@@ -360,15 +360,11 @@ bool ConversationPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comm
 		}
 		else if(key >= ' ' && key <= '~')
 		{
-			// Apply the shift or caps lock key.
-			char c = ((mod & KMOD_SHIFT) ? SHIFT[key] : key);
-			// Caps lock should shift letters, but not any other keys.
-			if((mod & KMOD_CAPS) && c >= 'a' && c <= 'z')
-				c += 'A' - 'a';
-			if(FORBIDDEN.find(c) == string::npos && (name.size() + otherName.size()) < MAX_NAME_LENGTH)
-				name += c;
-			else
-				flickerTime = 18;
+			// Characters are inserted by ConversationPanel::TextInput
+			// (SDL_TEXTINPUT), which handles every language and arrives
+			// alongside KEYDOWN on both desktop and Android. Consume the key
+			// here so it cannot fall through to the panels underneath; the
+			// FORBIDDEN check and the length cap live in the TextInput path.
 		}
 		else if((key == SDLK_DELETE || key == SDLK_BACKSPACE) && !name.empty())
 			name.erase(name.size() - 1);

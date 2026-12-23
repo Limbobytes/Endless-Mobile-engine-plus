@@ -316,6 +316,13 @@ DialogPanel::DialogPanel(DialogInit &init)
 	AddChild(text);
 
 	isOkDisabled = !ValidateInput();
+
+	// Composed text (SDL_TEXTINPUT) is the only path that can insert every
+	// language's characters into the input field. Enable text input as soon as
+	// an input dialog opens so the player can type without tapping the field
+	// first; DialogPanel::Click also starts it, and every close path stops it.
+	if(AcceptsInput())
+		SDL_StartTextInput();
 }
 
 
@@ -431,24 +438,11 @@ bool DialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, b
 	}
 	else if((it != KEY_MAP.end() || (key >= ' ' && key <= '~')) && AcceptsInput() && !isCloseRequest)
 	{
-		int ascii = (it != KEY_MAP.end()) ? it->second : key;
-		char c = ((mod & KMOD_SHIFT) ? SHIFT[ascii] : ascii);
-		// Caps lock should shift letters, but not any other keys.
-		if((mod & KMOD_CAPS) && c >= 'a' && c <= 'z')
-			c += 'A' - 'a';
-
-		if(stringFun)
-			input += c;
-		// Integer and double inputs only allow certain characters.
-		else if((intFun || doubleFun) && c >= '0' && c <= '9')
-			input += c;
-		// Both integer and double input can start with a minus sign.
-		else if((intFun || doubleFun) && c == '-' && input.empty())
-			input += c;
-		// Double input should only allow a single decimal point.
-		else if(doubleFun && c == '.' && !std::count(input.begin(), input.end(), '.'))
-			input += c;
-
+		// Characters are inserted by DialogPanel::TextInput (SDL_TEXTINPUT),
+		// which handles every language and arrives alongside KEYDOWN on both
+		// desktop and Android. Do not insert here - that would double every
+		// character - but do consume the key so it cannot leak to the panels
+		// underneath this dialog.
 		isOkDisabled = !ValidateInput();
 	}
 	else if((key == SDLK_DELETE || key == SDLK_BACKSPACE) && !input.empty())
