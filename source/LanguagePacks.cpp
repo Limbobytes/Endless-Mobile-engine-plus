@@ -43,6 +43,11 @@ namespace {
 	// would be hit by word-level matching and corrupt prose.
 	const char *const COMMODITY_FILE = "commodities.txt";
 
+	// The general companion file: translations for other injected substitution
+	// values that are fixed English strings (e.g. the mission "passenger" /
+	// "passengers" / "a passenger" words). Same isolation rules apply.
+	const char *const SUBSTITUTION_FILE = "substitutions.txt";
+
 	// The display-time dictionary of the active pack's engine/ overrides, built
 	// lazily on the first lookup and kept for the session (a pack change takes
 	// effect on restart).
@@ -142,10 +147,11 @@ namespace {
 
 		for(const auto &file : EngineFiles(pack->path))
 		{
-			// engine/commodities.txt holds the commodity-name dictionary, loaded
-			// separately by LoadCommodities; keep it out of the general display
-			// dictionary so commodity names never take part in word-level matching.
-			if(file.filename() == COMMODITY_FILE)
+			// engine/commodities.txt and engine/substitutions.txt hold the
+			// isolated injected-value dictionary, loaded separately by
+			// LoadCommodities; keep them out of the general display dictionary
+			// so these values never take part in word-level matching.
+			if(file.filename() == COMMODITY_FILE || file.filename() == SUBSTITUTION_FILE)
 				continue;
 			DataFile translations(file);
 			for(const DataNode &node : translations)
@@ -182,7 +188,7 @@ namespace {
 
 		for(const auto &file : EngineFiles(pack->path))
 		{
-			if(file.filename() != COMMODITY_FILE)
+			if(file.filename() != COMMODITY_FILE && file.filename() != SUBSTITUTION_FILE)
 				continue;
 			DataFile translations(file);
 			for(const DataNode &node : translations)

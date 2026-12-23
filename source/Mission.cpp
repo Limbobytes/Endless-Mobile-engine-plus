@@ -1642,8 +1642,15 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	subs["<tons>"] = Format::MassString(result.cargoSize);
 	subs["<cargo>"] = Format::CargoString(result.cargoSize, subs["<commodity>"]);
 	subs["<bunks>"] = to_string(result.passengers);
-	subs["<passengers>"] = (result.passengers == 1) ? "passenger" : "passengers";
-	subs["<fare>"] = (result.passengers == 1) ? "a passenger" : (subs["<bunks>"] + " passengers");
+	// Same isolation as <commodity>: these fixed English words are injected
+	// into mission text, so the display copy is translated through the
+	// isolated dictionary. The multi-passenger fare embeds a number, so only
+	// its noun is translatable ("<bunks> <passengers>").
+	subs["<passengers>"] = LanguagePacks::CommodityTranslate(
+		(result.passengers == 1) ? "passenger" : "passengers");
+	subs["<fare>"] = (result.passengers == 1)
+		? LanguagePacks::CommodityTranslate("a passenger")
+		: (subs["<bunks>"] + " " + subs["<passengers>"]);
 	if(player.GetPlanet())
 		subs["<origin>"] = player.GetPlanet()->DisplayName();
 	else if(boardingShip)
