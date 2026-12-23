@@ -146,6 +146,21 @@ public:
 	// support them; code points already cached are simply not re-rasterized.
 	static void CollectCodepoints(std::set<std::uint32_t> &codepoints);
 
+	// Translate a UI string identified by a stable identifier, e.g.
+	// "extensions.data.help". The identifier is looked up first in the active
+	// pack's dictionary (so a translation overrides the built-in wording),
+	// then in the engine's built-in English table
+	// (<Files::Resources()>/strings/builtin-en.txt), and if neither has it,
+	// the identifier itself is returned and a warning is logged once per
+	// identifier. Unlike Localize, the lookup key never collides with game
+	// content, because only the engine uses these identifiers.
+	static std::string GetString(const char *id);
+
+	// GetString for composed strings: translate the identifier, then
+	// substitute its first "%s" placeholder with the given argument. The
+	// translation must keep the "%s" placeholder.
+	static std::string GetStringFormat(const char *id, const std::string &arg);
+
 	// Translate a display string: the active pack's translation if it has one,
 	// otherwise the string itself. This is the display-only hook used by the
 	// text renderer; it never modifies stored strings or game logic. Returns a
@@ -170,4 +185,15 @@ inline std::string Localize(const std::string &text)
 inline std::string LocalizeFormat(const std::string &format, const std::string &arg)
 {
 	return LanguagePacks::LocalizeFormat(format, arg);
+}
+
+// Convenience wrappers for the identifier-based UI strings (see GetString).
+inline std::string GetString(const char *id)
+{
+	return LanguagePacks::GetString(id);
+}
+
+inline std::string GetStringFormat(const char *id, const std::string &arg)
+{
+	return LanguagePacks::GetStringFormat(id, arg);
 }

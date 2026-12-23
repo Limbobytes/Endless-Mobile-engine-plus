@@ -1,0 +1,56 @@
+# Endless Sky ES-Rework: built-in English UI strings, keyed by stable
+# identifier. Loaded by LanguagePacks::GetString on first use; a language pack
+# overrides any entry by declaring the same identifier in its engine/ files.
+# Format: one entry per line, `"id" "English text"`; values containing quotes
+# are backtick-quoted. Lines starting with # are comments.
+
+# --- Extensions panel: shared list suffixes (B3, B4) ---
+"extensions.package.suffix-archive" " (archive)"
+"extensions.package.suffix-version" " (%s)"
+"extensions.package.suffix-version-newer" " (%s, newer)"
+
+# --- Extensions panel: Data page (C3-C9, C12-C15) ---
+"extensions.data.empty-list" "(No data packages loaded.)"
+"extensions.data.version-label" "Version: %s"
+"extensions.data.version-unknown" "Version: unknown"
+"extensions.data.newer-warning" "This data package is newer than the last data version this engine supports (%s). Content may behave unexpectedly."
+"extensions.data.path-label" "Path: %s"
+"extensions.data.status-label" "Status: %s"
+"extensions.data.status-active" "active"
+"extensions.data.status-not-active" "not active"
+"extensions.data.none-selected" "No data package selected."
+"extensions.data.help" "Import and activate a game data package to start that version of game. Data Package is not normal plugins."
+"extensions.data.import-title" "Select a data package (.zip)"
+`extensions.data.import-failed` `Unable to import the data package "%s".`
+`extensions.data.imported` `Imported the data package "%s". Activate it in the list, then restart the game to use it.`
+`extensions.data.deleted` `Deleted the game data package "%s".`
+
+# --- Extensions panel: Fonts page (D3-D15) ---
+"extensions.fonts.empty-list" "(No fonts.)"
+"extensions.fonts.role-label" "Role: %s"
+"extensions.fonts.role-priority" "priority"
+"extensions.fonts.role-base" "base"
+"extensions.fonts.role-fixed" " (fixed)"
+"extensions.fonts.origin-label" "Origin: %s"
+"extensions.fonts.origin-imported" "imported by you"
+"extensions.fonts.origin-builtin" "built into the engine"
+"extensions.fonts.status-label" "Status: %s"
+"extensions.fonts.status-enabled" "enabled"
+"extensions.fonts.status-disabled" "disabled"
+"extensions.fonts.none-selected" "No font selected."
+"extensions.fonts.picker-role" "Role:"
+"extensions.fonts.picker-priority" "priority"
+"extensions.fonts.picker-base" "base"
+"extensions.fonts.help" "Game loads two priority fonts and two base fonts by default. Import a self defined font and activate it as priority font to use it in game."
+"extensions.fonts.builtin-locked" "The role of a built-in font cannot be changed. Import your own font to choose its role."
+"extensions.fonts.import-title" "Select a font file (.ttf, .otf, .ttc)"
+`extensions.fonts.import-failed` `Unable to import the font "%s".`
+`extensions.fonts.imported` `Imported the font "%s". It is enabled after the game is restarted.`
+`extensions.fonts.delete-builtin` `"%s" is built into the engine and cannot be deleted. It can be turned off instead.`
+`extensions.fonts.deleted` `Deleted the font "%s".`
+
+# --- Enter-game gate (E1) ---
+"gate.no-package" "No game data package is active. This version of game engine only carries the interface data it needs to start. Import and activate a game data package first."
+
+# --- Preferences panel: Plugins page (F1) ---
+`prefs.plugins.delete-builtin` `"%s" is built into the engine and cannot be deleted. It can be turned off in this list instead.`

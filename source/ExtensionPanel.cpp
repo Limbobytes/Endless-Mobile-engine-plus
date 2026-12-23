@@ -226,9 +226,11 @@ void ExtensionPanel::DrawPackages()
 
 		string text = package.displayName;
 		if(package.isArchive)
-			text += Localize(" (archive)");
+			text += GetString("extensions.package.suffix-archive");
 		if(!package.version.empty())
-			text += " (" + package.version + (package.needsNewerEngine ? Localize(", newer") : "") + ")";
+			text += package.needsNewerEngine
+				? GetStringFormat("extensions.package.suffix-version-newer", package.version)
+				: GetStringFormat("extensions.package.suffix-version", package.version);
 
 		if(isSelected)
 			table.Draw(text, bright);
@@ -237,7 +239,7 @@ void ExtensionPanel::DrawPackages()
 	}
 
 	if(packages.empty())
-		table.Draw(Localize("(No data packages loaded.)"), medium);
+		table.Draw(GetString("extensions.data.empty-list"), medium);
 
 	// Return to drawing on the screen.
 	target.Deactivate();
@@ -505,9 +507,15 @@ void ExtensionPanel::DrawFonts()
 		const Color &bright = *GameData::Colors().Get("bright");
 
 		const bool isPriority = (selected->category == "priority");
-		const int labelW = font.Width("Role:");
-		const int priorityW = font.Width("priority");
-		const int baseW = font.Width("base");
+		// The picker labels are identifier-based UI strings (see
+		// RenderFontDescription); the roles compared in the zones below stay
+		// engine-internal values.
+		const string roleLabel = GetString("extensions.fonts.picker-role");
+		const string priorityLabel = GetString("extensions.fonts.picker-priority");
+		const string baseLabel = GetString("extensions.fonts.picker-base");
+		const int labelW = font.Width(roleLabel);
+		const int priorityW = font.Width(priorityLabel);
+		const int baseW = font.Width(baseLabel);
 		const int boxW = box[0]->Width();
 
 		// Lay the row out horizontally, centered in the description box.
@@ -515,19 +523,19 @@ void ExtensionPanel::DrawFonts()
 		const int x = static_cast<int>(descriptionBox.Center().X()) - rowWidth / 2;
 		const int y = static_cast<int>(descriptionBox.Bottom()) - 30;
 
-		font.Draw("Role:", Point(x, y - font.Height() / 2), medium);
+		font.Draw(roleLabel, Point(x, y - font.Height() / 2), medium);
 
 		// The priority option.
 		const Point priorityBoxCenter(x + labelW + 8 + boxW / 2., y);
 		SpriteShader::Draw(box[isPriority], priorityBoxCenter);
-		font.Draw("priority", Point(priorityBoxCenter.X() + boxW / 2. + 4, y - font.Height() / 2),
+		font.Draw(priorityLabel, Point(priorityBoxCenter.X() + boxW / 2. + 4, y - font.Height() / 2),
 			isPriority ? bright : medium);
 
 		// The base option.
 		const int baseX = x + labelW + 8 + boxW + 4 + priorityW + 16;
 		const Point baseBoxCenter(baseX + boxW / 2., y);
 		SpriteShader::Draw(box[!isPriority], baseBoxCenter);
-		font.Draw("base", Point(baseBoxCenter.X() + boxW / 2. + 4, y - font.Height() / 2),
+		font.Draw(baseLabel, Point(baseBoxCenter.X() + boxW / 2. + 4, y - font.Height() / 2),
 			!isPriority ? bright : medium);
 
 		// Clicking an option switches the role to it; clicking the already
@@ -594,8 +602,7 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 	{
 		// Switch the selected font between the priority and base roles.
 		if(!selectedFont.empty() && !FontRegistry::SwitchRole(selectedFont))
-			GetUI().Push(DialogPanel::Info(Localize("The role of a built-in font cannot be changed. "
-				"Import your own font to choose its role.")));
+			GetUI().Push(DialogPanel::Info(GetString("extensions.fonts.builtin-locked")));
 		needsRestart = FontRegistry::HasChanged();
 		Refresh();
 	}
@@ -609,16 +616,15 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		// extension is validated when importing.
 		AndroidFile file;
 		string name;
-		const string data = file.GetFile(Localize("Select a data package (.zip)"), "*/*", name);
+		const string data = file.GetFile(GetString("extensions.data.import-title"), "*/*", name);
 		if(data.empty() || !DataPackages::ImportArchive(name, data))
 		{
 			if(!data.empty())
-				GetUI().Push(DialogPanel::Info(LocalizeFormat("Unable to import the data package \"%s\".", name)));
+				GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.data.import-failed", name)));
 			return true;
 		}
 		Refresh();
-		GetUI().Push(DialogPanel::Info(LocalizeFormat("Imported the data package \"%s\". "
-			"Activate it in the list, then restart the game to use it.", name)));
+		GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.data.imported", name)));
 	}
 	else if(key == 'i' && page == 'f')
 	{
@@ -627,17 +633,16 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		// original file is moved or deleted.
 		AndroidFile file;
 		string name;
-		const string data = file.GetFile(Localize("Select a font file (.ttf, .otf, .ttc)"), "font/*", name);
+		const string data = file.GetFile(GetString("extensions.fonts.import-title"), "font/*", name);
 		if(data.empty() || !FontRegistry::ImportFontData(name, data))
 		{
 			if(!data.empty())
-				GetUI().Push(DialogPanel::Info(LocalizeFormat("Unable to import the font \"%s\".", name)));
+				GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.fonts.import-failed", name)));
 			return true;
 		}
 		needsRestart = true;
 		Refresh();
-		GetUI().Push(DialogPanel::Info(LocalizeFormat("Imported the font \"%s\". "
-			"It is enabled after the game is restarted.", name)));
+		GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.fonts.imported", name)));
 	}
 	else if(key == 'i' && page == 'l')
 	{
@@ -887,26 +892,27 @@ void ExtensionPanel::RenderPackageDescription()
 	if(package)
 	{
 		text = package->displayName + "\n";
-		// Whole-phrase keys ("Version: unknown", "Status: active"): single-word
-		// keys could be hit by word fragments of untranslated wrapped text.
+		// Identifier-based UI strings: the lookup key is an engine-only
+		// identifier, so it can never collide with game content or word
+		// fragments of untranslated wrapped text.
 		if(package->version.empty())
-			text += Localize("Version: unknown") + "\n";
+			text += GetString("extensions.data.version-unknown") + "\n";
 		else
-			text += Localize("Version: ") + package->version + "\n";
+			text += GetStringFormat("extensions.data.version-label", package->version) + "\n";
 		if(package->needsNewerEngine)
-			text += LocalizeFormat("This data package is newer than the last data version this engine supports (%s). Content may behave unexpectedly.",
+			text += GetStringFormat("extensions.data.newer-warning",
 				DataPackages::SupportedDataVersion()) + "\n";
-		text += Localize("Path: ") + package->path.string() + "\n";
-		text += Localize(package->isActive ? "Status: active" : "Status: not active") + "\n";
+		text += GetStringFormat("extensions.data.path-label", package->path.string()) + "\n";
+		text += GetStringFormat("extensions.data.status-label", GetString(package->isActive
+			? "extensions.data.status-active" : "extensions.data.status-not-active")) + "\n";
 		if(!package->about.empty())
 			text += "\n" + package->about + "\n";
 	}
 	else
-		text = Localize("No data package selected.") + "\n";
+		text = GetString("extensions.data.none-selected") + "\n";
 
 	// The import instructions are always shown at the end.
-	text += "\n" + Localize("Import and activate a game data package to start that version of "
-		"game. Data Package is not normal plugins.");
+	text += "\n" + GetString("extensions.data.help");
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -1018,18 +1024,25 @@ void ExtensionPanel::RenderFontDescription()
 		text = selected->name + "\n";
 		// User fonts pick their role with the selector below the description;
 		// built-in fonts keep the role from the manifest.
-		// Whole-phrase keys, so word fragments of untranslated wrapped text can
-		// never hit them (see RenderPackageDescription).
+		// Identifier-based UI strings, so the lookup key can never collide with
+		// game content or word fragments of untranslated wrapped text.
 		if(!selected->isUser)
-			text += Localize(selected->category == "priority" ? "Role: priority (fixed)" : "Role: base (fixed)") + "\n";
-		text += Localize("Origin: ") + Localize(selected->isUser ? "imported by you" : "built into the engine") + "\n";
-		text += Localize(FontRegistry::IsEnabled(selected->name) ? "Status: enabled" : "Status: disabled") + "\n";
+		{
+			const string role = GetString(selected->category == "priority"
+					? "extensions.fonts.role-priority" : "extensions.fonts.role-base")
+				+ GetString("extensions.fonts.role-fixed");
+			text += GetStringFormat("extensions.fonts.role-label", role) + "\n";
+		}
+		text += GetStringFormat("extensions.fonts.origin-label", GetString(selected->isUser
+			? "extensions.fonts.origin-imported" : "extensions.fonts.origin-builtin")) + "\n";
+		text += GetStringFormat("extensions.fonts.status-label", GetString(
+			FontRegistry::IsEnabled(selected->name)
+				? "extensions.fonts.status-enabled" : "extensions.fonts.status-disabled")) + "\n";
 	}
 	else
-		text = Localize("No font selected.") + "\n";
+		text = GetString("extensions.fonts.none-selected") + "\n";
 
-	text += "\n" + Localize("Game loads two priority fonts and two base fonts by default. Import "
-		"a self defined font and activate it as priority font to use it in game.");
+	text += "\n" + GetString("extensions.fonts.help");
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -1091,7 +1104,7 @@ void ExtensionPanel::DeletePackage()
 	selectedPackage.clear();
 	Refresh();
 
-	GetUI().Push(DialogPanel::Info(LocalizeFormat("Deleted the game data package \"%s\".", displayName)));
+	GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.data.deleted", displayName)));
 }
 
 
@@ -1202,14 +1215,13 @@ void ExtensionPanel::DeleteFont()
 	const string name = selectedFont;
 	if(!FontRegistry::DeleteFont(name))
 	{
-		GetUI().Push(DialogPanel::Info(LocalizeFormat("\"%s\" is built into the engine and cannot be deleted. "
-			"It can be turned off instead.", name)));
+		GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.fonts.delete-builtin", name)));
 		return;
 	}
 
 	selectedFont.clear();
 	Refresh();
-	GetUI().Push(DialogPanel::Info(LocalizeFormat("Deleted the font \"%s\".", name)));
+	GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.fonts.deleted", name)));
 }
 
 

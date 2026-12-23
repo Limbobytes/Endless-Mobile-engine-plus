@@ -51,6 +51,54 @@ namespace {
 		return built;
 	}
 
+	// The engine's built-in English strings, keyed by stable identifier (see
+	// GetString). Loaded lazily from <Resources>/strings/builtin-en.txt,
+	// independent of whether a language pack is active: a pack overrides these
+	// entries by using the same identifier as its dictionary key, and a pure
+	// English session still gets the engine's own wording from this table.
+	unordered_map<string, string> &BuiltinStrings()
+	{
+		static unordered_map<string, string> builtin;
+		return builtin;
+	}
+
+	bool &BuiltinBuilt()
+	{
+		static bool built = false;
+		return built;
+	}
+
+	// Identifiers for which the "missing string" warning was already logged,
+	// so the fallback never spams the log (drawing paths may query the same
+	// identifier every frame).
+	set<string> &WarnedMissing()
+	{
+		static set<string> warned;
+		return warned;
+	}
+
+	// Load the built-in English table. A missing file simply leaves the table
+	// empty: every lookup then falls back to the identifier, and the per-
+	// identifier warning points at the packaging problem. One warning notes
+	// the missing file itself, once.
+	void LoadBuiltin()
+	{
+		BuiltinBuilt() = true;
+
+		const filesystem::path file = Files::Resources() / "strings" / "builtin-en.txt";
+		if(!Files::Exists(file))
+		{
+			Logger::Log("No built-in strings file at \"" + file.string() + "\".",
+				Logger::Level::WARNING);
+			return;
+		}
+
+		DataFile strings(file);
+		for(const DataNode &node : strings)
+			if(node.Size() >= 2)
+				BuiltinStrings()[node.Token(0)] = node.Token(1);
+	}
+
 	// The pack's engine-text override files: every *.txt under its engine/
 	// directory (recursively), sorted for a deterministic merge order. The
 	// pack's data/ directory is not read here: it is an official-format
@@ -360,6 +408,48 @@ void LanguagePacks::CollectCodepoints(std::set<std::uint32_t> &codepoints)
 		for(const auto &file : Files::RecursiveList(root))
 			if(file.extension() == ".txt")
 				Scan(file);
+}
+
+
+
+string LanguagePacks::GetString(const char *id)
+{
+	if(!BuiltinBuilt())
+		LoadBuiltin();
+	if(!DictionaryBuilt())
+		BuildDictionary();
+
+	const string key = id;
+
+	// A translation of the active pack wins: it may reword even the built-in
+	// English, or translate it.
+	auto &dictionary = Dictionary();
+	auto it = dictionary.find(key);
+	if(it != dictionary.end())
+		return it->second;
+
+	// Then the engine's built-in English wording.
+	auto builtin = BuiltinStrings().find(key);
+	if(builtin != BuiltinStrings().end())
+		return builtin->second;
+
+	// Neither has it: show the identifier itself rather than nothing, and log
+	// once so a packaging mistake is visible but does not spam the log.
+	if(WarnedMissing().insert(key).second)
+		Logger::Log("No translation or built-in string for \"" + key + "\".",
+			Logger::Level::WARNING);
+	return key;
+}
+
+
+
+string LanguagePacks::GetStringFormat(const char *id, const string &arg)
+{
+	string result = GetString(id);
+	const size_t pos = result.find("%s");
+	if(pos != string::npos)
+		result.replace(pos, 2, arg);
+	return result;
 }
 
 

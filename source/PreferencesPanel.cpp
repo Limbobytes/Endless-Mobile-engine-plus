@@ -326,8 +326,7 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 			const std::string plugin_path = plugin->path;
 			const bool isUserPlugin = plugin_path.rfind(Files::UserPlugins().string(), 0) == 0;
 			if(!isUserPlugin)
-				GetUI().Push(DialogPanel::Info(LocalizeFormat("\"%s\" is built into the engine and cannot be deleted. "
-					"It can be turned off in this list instead.", plugin->name)));
+				GetUI().Push(DialogPanel::Info(GetStringFormat("prefs.plugins.delete-builtin", plugin->name)));
 			else if (Files::RmDir(plugin_path))
 			{
 				GetUI().Push(DialogPanel::CallFunctionIfOk(&GetUI(), &UI::Quit, "Plugin removed. Endless Sky needs to be restarted."));
