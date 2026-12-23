@@ -37,6 +37,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GamePad.h"
 #include "Gamerules.h"
 #include "Government.h"
+#include "LanguagePacks.h"
 #include "Hazard.h"
 #include "Interface.h"
 #include "Logger.h"
@@ -2445,8 +2446,8 @@ void Engine::HandleMouseClicks()
 					if(&object == flagship->GetTargetStellar())
 					{
 						if(!planet->CanLand(*flagship))
-							Messages::Add({"The authorities on " + planet->DisplayName()
-								+ " refuse to let you land.", GameData::MessageCategories().Get("high")});
+							Messages::Add({GetStringFormat("planet.authorities-refuse-land",
+								planet->DisplayName()), GameData::MessageCategories().Get("high")});
 						else if(!flagship->IsDestroyed() && !flagship->Commands().Has(Command::LAND))
 							activeCommands |= Command::LAND;
 					}

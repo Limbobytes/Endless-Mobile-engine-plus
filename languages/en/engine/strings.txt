@@ -254,3 +254,7 @@
 "ui.today-s-date" "today's date:"
 "ui.value" "value"
 "ui.your-ship" "your ship:"
+
+# --- Landing refusal messages (2026-12-24) ---
+"planet.authorities-refuse-land" "The authorities on %s refuse to let you land."
+"planet.authorities-clear-land" "The authorities on this %s refuse to clear you to land here."

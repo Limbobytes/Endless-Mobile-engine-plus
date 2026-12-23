@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Gamerules.h"
 #include "Government.h"
+#include "LanguagePacks.h"
 #include "Hardpoint.h"
 #include "Hasher.h"
 #include "JumpType.h"
@@ -4665,8 +4666,8 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 
 			if(!next->GetPlanet()->CanLand())
 			{
-				message = "The authorities on this " + next->GetPlanet()->Noun() +
-					" refuse to clear you to land here.";
+				message = GetStringFormat("planet.authorities-clear-land",
+					next->GetPlanet()->Noun());
 				messageCategory = GameData::MessageCategories().Get("high");
 				UI::PlaySound(UI::UISound::FAILURE);
 			}
@@ -4713,8 +4714,8 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			}
 			else if(!target->GetPlanet()->CanLand())
 			{
-				message = "The authorities on this " + target->GetPlanet()->Noun() +
-					" refuse to clear you to land here.";
+				message = GetStringFormat("planet.authorities-clear-land",
+					target->GetPlanet()->Noun());
 				messageCategory = GameData::MessageCategories().Get("high");
 				UI::PlaySound(UI::UISound::FAILURE);
 			}
