@@ -106,6 +106,11 @@ public:
 
 
 private:
+	// WrappedText draws and measures words from its already-translated buffer
+	// through the Raw entry points; going through the public Draw / Width would
+	// translate every word a second time.
+	friend class WrappedText;
+
 	// A loaded font file: the font data kept alive for the FreeType face, since
 	// fonts are read into memory (which also works for Android assets).
 	struct FontFace {
@@ -134,6 +139,9 @@ private:
 	void DrawAliasedRaw(const std::string &str, double x, double y, const Color &color) const;
 
 	int WidthRawString(const char *str, char after = ' ') const;
+	// Raw measurement of a substring that is not null-terminated (e.g. a word
+	// inside WrappedText's already-translated buffer).
+	int WidthRawString(const char *str, size_t length, char after = ' ') const;
 
 	std::string TruncateText(const DisplayText &text, int &width) const;
 	std::string TruncateBack(const std::string &str, int &width) const;

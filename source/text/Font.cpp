@@ -635,6 +635,14 @@ int Font::WidthRawString(const char *str, char after) const
 
 
 
+int Font::WidthRawString(const char *str, size_t length, char after) const
+{
+	const string s(str, length);
+	return WidthRawString(s.c_str(), after);
+}
+
+
+
 string Font::TruncateText(const DisplayText &text, int &width) const
 {
 	width = -1;

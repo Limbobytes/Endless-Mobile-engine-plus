@@ -243,7 +243,12 @@ void WrappedText::Draw(const Point &topLeft, const Color &color) const
 				if(pos.Y() < topLeft.Y() || pos.Y() > maxY)
 					continue;
 			}
-			font->Draw(string(text.data() + w.Index(), w.Length()), pos, color);
+			// The buffer was already translated line-by-line in SetText, so the
+			// words are views into translated text: draw them raw. Routing them
+			// through Font::Draw would translate each word AGAIN - single-word
+			// dictionary keys would replace matching words inside untranslated
+			// prose (the "every word matched" bug).
+			font->DrawAliasedRaw(string(text.data() + w.Index(), w.Length()), pos.X(), pos.Y(), color);
 		}
 
 	}
@@ -256,10 +261,18 @@ void WrappedText::Draw(const Point &topLeft, const Color &color) const
 		{
 			const Word &w = words[i];
 			const string word(text.data() + w.Index(), w.Length());
+			// Raw drawing (see above): the word comes from the already-
+			// translated buffer, so translating it again would replace
+			// single-word dictionary keys inside prose.
 			if(h == w.y && (i != words.size() - 1 && w.y == words[i + 1].y))
-				font->Draw(word, w.Pos() + topLeft, color);
+				font->DrawAliasedRaw(word, w.Pos().X(), w.Pos().Y(), color);
 			else
-				font->Draw({word, {wrapWidth, truncate}}, w.Pos() + topLeft, color);
+			{
+				int width = -1;
+				const DisplayText truncated({word, {wrapWidth, truncate}});
+				font->DrawAliasedRaw(font->TruncateText(truncated, width),
+					w.Pos().X(), w.Pos().Y(), color);
+			}
 			h = w.y;
 		}
 	}
@@ -401,7 +414,7 @@ void WrappedText::Wrap()
 			// explicit lengths instead of null terminators, so no bytes of the
 			// text are ever overwritten at a word boundary.
 			word.length = codepointStart - word.index;
-			const int width = font->Width(text.data() + word.index, word.length);
+			const int width = font->WidthRawString(text.data() + word.index, word.length);
 			if(word.x + width > wrapWidth)
 			{
 				// If adding this word would overflow the length of the line,
@@ -427,7 +440,7 @@ void WrappedText::Wrap()
 		{
 			traversingWord = false;
 			word.length = codepointStart - word.index;
-			const int width = font->Width(text.data() + word.index, word.length);
+			const int width = font->WidthRawString(text.data() + word.index, word.length);
 			if(word.x + width > wrapWidth)
 			{
 				word.y += lineHeight;
@@ -470,7 +483,7 @@ void WrappedText::Wrap()
 	if(traversingWord)
 	{
 		word.length = text.size() - word.index;
-		const int width = font->Width(text.data() + word.index, word.length);
+		const int width = font->WidthRawString(text.data() + word.index, word.length);
 		if(word.x + width > wrapWidth)
 		{
 			// If adding this word would overflow the length of the line,
