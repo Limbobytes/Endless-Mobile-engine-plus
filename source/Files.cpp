@@ -52,6 +52,7 @@ namespace {
 	filesystem::path pilotPath;
 	filesystem::path userPluginPath;
 	filesystem::path globalPluginPath;
+	filesystem::path globalLanguagesPath;
 	filesystem::path gameDataPackagePath;
 	filesystem::path userFontsPath;
 	filesystem::path userLanguagesPath;
@@ -301,6 +302,7 @@ void Files::Init(const char *const *argv)
 	imagePath = resources / "images";
 	soundPath = resources / "sounds";
 	globalPluginPath = resources / "plugins";
+	globalLanguagesPath = resources / "languages";
 
 	if(config.empty())
 	{
@@ -434,6 +436,13 @@ const filesystem::path &Files::UserPlugins()
 const filesystem::path &Files::GlobalPlugins()
 {
 	return globalPluginPath;
+}
+
+
+
+const filesystem::path &Files::GlobalLanguages()
+{
+	return globalLanguagesPath;
 }
 
 

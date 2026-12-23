@@ -322,8 +322,16 @@ void ExtensionPanel::DrawLanguages()
 		const bool displayed = table.GetPoint().Y() > listClip->Top() - 20
 			&& table.GetPoint().Y() < listClip->Bottom() - table.GetRowBounds().Height() + 20;
 		if(displayed)
-			AddZone(zoneBounds, [this, name, isActive = pack.isActive]()
+			AddZone(zoneBounds, [this, name, isActive = pack.isActive, isBuiltin = pack.isBuiltin]()
 			{
+				// The built-in fallback pack cannot be deactivated: the game
+				// always loads at least one language pack. It is turned off
+				// automatically when another pack is activated.
+				if(isActive && isBuiltin)
+				{
+					GetUI().Push(DialogPanel::Info(GetString("extensions.language.builtin-disable")));
+					return;
+				}
 				// Clicking a language pack's checkbox turns it on or off: turning
 				// one on replaces the previously active pack (only one can be
 				// active at a time). The change takes effect after a restart;
@@ -1137,6 +1145,14 @@ void ExtensionPanel::DeleteLanguage()
 	const LanguagePacks::Pack *pack = LanguagePacks::Find(name);
 	if(!pack)
 		return;
+
+	// Built-in packs ship with the engine and cannot be removed.
+	if(pack->isBuiltin)
+	{
+		GetUI().Push(DialogPanel::Info(GetStringFormat(
+			"extensions.language.builtin-undeletable", pack->displayName)));
+		return;
+	}
 
 	const string displayName = pack->displayName;
 	if(pack->isActive)

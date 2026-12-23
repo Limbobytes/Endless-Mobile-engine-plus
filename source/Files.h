@@ -48,6 +48,9 @@ public:
 	static const std::filesystem::path &UserFonts();
 	// The directory where language packs are imported, as folders or zips.
 	static const std::filesystem::path &UserLanguages();
+	// The directory where the engine's own built-in language packs live, like
+	// GlobalPlugins() for plugins.
+	static const std::filesystem::path &GlobalLanguages();
 	static const std::filesystem::path &Tests();
 
 	// Get a list of all regular files in the given directory.

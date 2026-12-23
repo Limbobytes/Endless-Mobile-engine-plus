@@ -83,6 +83,14 @@ public:
 		// of a folder.
 		bool isArchive = false;
 
+		// Whether this pack ships with the engine (in the resources'
+		// "languages" directory, like the built-in plugins) rather than being
+		// imported by the player. Built-in packs cannot be deleted, and the
+		// English one - the engine's fallback language - cannot be deactivated
+		// either: the game always loads at least one language pack, and it is
+		// turned off automatically when another pack is activated.
+		bool isBuiltin = false;
+
 		std::filesystem::path path;
 
 		// Whether this pack is the active one.

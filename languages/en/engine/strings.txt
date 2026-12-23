@@ -1,6 +1,8 @@
-# Endless Sky ES-Rework: built-in English UI strings, keyed by stable
-# identifier. Loaded by LanguagePacks::GetString on first use; a language pack
-# overrides any entry by declaring the same identifier in its engine/ files.
+# Endless Sky ES-Rework: the built-in English language pack's dictionary.
+# This pack ships with the engine (resources/languages, like the built-in
+# plugins). LanguagePacks::GetString loads these entries as the built-in
+# English table on first use; any language pack overrides an entry by
+# declaring the same identifier in its own engine/ files.
 # Format: one entry per line, `"id" "English text"`; values containing quotes
 # are backtick-quoted. Lines starting with # are comments.
 
@@ -74,6 +76,8 @@
 "extensions.language.reason-engine" "engine version %s"
 "extensions.language.reason-data" "data version %s"
 "extensions.language.reason-conjunction" " and "
+"extensions.language.builtin-disable" "English is the engine's built-in language pack and cannot be deactivated. It is turned off automatically when you activate another language pack; the game always loads at least one language pack."
+`extensions.language.builtin-undeletable` `"%s" is built into the engine and cannot be deleted.`
 
 # --- Preferences panel: Plugins page (SAF import / delete) ---
 "prefs.plugins.import-title" "Select plugin zipfile"

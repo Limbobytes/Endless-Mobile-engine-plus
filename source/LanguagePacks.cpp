@@ -52,10 +52,11 @@ namespace {
 	}
 
 	// The engine's built-in English strings, keyed by stable identifier (see
-	// GetString). Loaded lazily from <Resources>/strings/builtin-en.txt,
-	// independent of whether a language pack is active: a pack overrides these
-	// entries by using the same identifier as its dictionary key, and a pure
-	// English session still gets the engine's own wording from this table.
+	// GetString). Loaded lazily from the built-in language pack's engine/
+	// files (<Resources>/languages, like the built-in plugins), independent of
+	// whether a language pack is active: a pack overrides these entries by
+	// using the same identifier as its dictionary key, and a pure English
+	// session still gets the engine's own wording from this table.
 	unordered_map<string, string> &BuiltinStrings()
 	{
 		static unordered_map<string, string> builtin;
@@ -77,35 +78,14 @@ namespace {
 		return warned;
 	}
 
-	// Load the built-in English table. A missing file simply leaves the table
-	// empty: every lookup then falls back to the identifier, and the per-
-	// identifier warning points at the packaging problem. One warning notes
-	// the missing file itself, once.
-	void LoadBuiltin()
+	// Load the built-in English table from every built-in language pack's
+	// engine/ files. A missing built-in pack leaves the table empty: every
+	// lookup then falls back to the identifier, and the per-identifier warning
+	// points at the packaging problem. One warning notes the missing pack
+	// itself, once.
+	vector<filesystem::path> EngineFiles(const filesystem::path &packPath)
 	{
-		BuiltinBuilt() = true;
-
-		const filesystem::path file = Files::Resources() / "strings" / "builtin-en.txt";
-		if(!Files::Exists(file))
-		{
-			Logger::Log("No built-in strings file at \"" + file.string() + "\".",
-				Logger::Level::WARNING);
-			return;
-		}
-
-		DataFile strings(file);
-		for(const DataNode &node : strings)
-			if(node.Size() >= 2)
-				BuiltinStrings()[node.Token(0)] = node.Token(1);
-	}
-
-	// The pack's engine-text override files: every *.txt under its engine/
-	// directory (recursively), sorted for a deterministic merge order. The
-	// pack's data/ directory is not read here: it is an official-format
-	// overlay loaded as a data source at game load (GameData::LoadSources).
-	vector<filesystem::path> EngineFiles(const LanguagePacks::Pack &pack)
-	{
-		vector<filesystem::path> files = Files::RecursiveList(pack.path / "engine");
+		vector<filesystem::path> files = Files::RecursiveList(packPath / "engine");
 		files.erase(std::remove_if(files.begin(), files.end(),
 			[](const filesystem::path &file)
 			{
@@ -115,6 +95,31 @@ namespace {
 		return files;
 	}
 
+	void LoadBuiltin()
+	{
+		BuiltinBuilt() = true;
+
+		bool found = false;
+		for(const auto &directory : Files::ListDirectories(Files::GlobalLanguages()))
+		{
+			found = true;
+			for(const auto &file : EngineFiles(directory))
+			{
+				DataFile strings(file);
+				for(const DataNode &node : strings)
+					if(node.Size() >= 2)
+						BuiltinStrings()[node.Token(0)] = node.Token(1);
+			}
+		}
+		if(!found)
+			Logger::Log("No built-in language pack in \"" + Files::GlobalLanguages().string() + "\".",
+				Logger::Level::WARNING);
+	}
+
+	// The pack's engine-text override files: every *.txt under its engine/
+	// directory (recursively), sorted for a deterministic merge order. The
+	// pack's data/ directory is not read here: it is an official-format
+	// overlay loaded as a data source at game load (GameData::LoadSources).
 	// Build the dictionary from the active pack's engine/ files. Each line is
 	// in the engine's simple format: "English source" "translation". A missing
 	// or unreadable engine/ directory simply leaves the dictionary empty, so
@@ -128,13 +133,26 @@ namespace {
 		if(!pack)
 			return;
 
-		for(const auto &file : EngineFiles(*pack))
+		for(const auto &file : EngineFiles(pack->path))
 		{
 			DataFile translations(file);
 			for(const DataNode &node : translations)
 				if(node.Size() >= 2)
 					dictionary[node.Token(0)] = node.Token(1);
 		}
+	}
+
+	// The fallback pack: the engine's own built-in one, shipped in the
+	// resources' "languages" directory (like the built-in plugins). The game
+	// always loads at least one language pack: this English pack is active
+	// whenever no other pack is, and it is turned off automatically when
+	// another pack is activated. If a player imports a pack with the same
+	// name, their pack shadows the built-in one.
+	string BuiltinFallbackName()
+	{
+		for(const auto &directory : Files::ListDirectories(Files::GlobalLanguages()))
+			return directory.filename().string();
+		return string();
 	}
 
 	// Parse a "min - max" range from a manifest node's tokens after its key,
@@ -200,12 +218,13 @@ const vector<LanguagePacks::Pack> &LanguagePacks::List()
 	// archive there, read directly like the data package archives. Only the
 	// manifest is read here, so listing stays cheap. The lambda needs no
 	// capture: `packs` has static storage duration.
-	auto addPack = [](const filesystem::path &path, bool isArchive)
+	auto addPack = [](const filesystem::path &path, bool isArchive, bool isBuiltin)
 	{
 		Pack pack;
 		pack.name = isArchive ? path.stem().string() : path.filename().string();
 		pack.path = path;
 		pack.isArchive = isArchive;
+		pack.isBuiltin = isBuiltin;
 
 		DataFile manifest(path / MANIFEST_NAME);
 		for(const DataNode &node : manifest)
@@ -229,15 +248,30 @@ const vector<LanguagePacks::Pack> &LanguagePacks::List()
 
 		if(pack.displayName.empty())
 			pack.displayName = pack.name;
-		pack.isActive = (pack.name == Preferences::LanguagePack());
 		packs.push_back(std::move(pack));
 	};
 
 	for(const auto &path : Files::ListDirectories(Directory()))
-		addPack(path, false);
+		addPack(path, false, false);
 	for(const auto &path : Files::List(Directory()))
 		if(path.extension() == ".zip" && filesystem::is_regular_file(path))
-			addPack(path, true);
+			addPack(path, true, false);
+
+	// The engine's own built-in packs. A player-imported pack with the same
+	// name shadows the built-in one.
+	for(const auto &path : Files::ListDirectories(Files::GlobalLanguages()))
+	{
+		const string name = path.filename().string();
+		bool shadowed = false;
+		for(const auto &pack : packs)
+			if(pack.name == name)
+			{
+				shadowed = true;
+				break;
+			}
+		if(!shadowed)
+			addPack(path, false, true);
+	}
 
 	// If a pack exists both as a folder and as an archive, keep the folder, so
 	// the list has no duplicates.
@@ -254,6 +288,23 @@ const vector<LanguagePacks::Pack> &LanguagePacks::List()
 	{
 		return a.name < b.name;
 	});
+
+	// Mark the effectively active pack: the player's choice if that pack still
+	// exists, otherwise the built-in fallback pack. The game always loads at
+	// least one language pack, so a stale or empty choice means the built-in
+	// English pack is active.
+	const string &choice = Preferences::LanguagePack();
+	string activeName = BuiltinFallbackName();
+	if(!choice.empty())
+		for(const auto &pack : packs)
+			if(pack.name == choice)
+			{
+				activeName = choice;
+				break;
+			}
+	for(auto &pack : packs)
+		pack.isActive = (pack.name == activeName);
+
 	return packs;
 }
 
@@ -287,6 +338,11 @@ void LanguagePacks::Delete(const string &name)
 	if(!pack)
 		return;
 
+	// Built-in packs ship with the engine and cannot be removed (the manager
+	// explains this before reaching this point).
+	if(pack->isBuiltin)
+		return;
+
 	if(pack->isActive)
 		Preferences::SetLanguagePack(string());
 
@@ -309,7 +365,14 @@ const LanguagePacks::Pack *LanguagePacks::Find(const string &name)
 
 const LanguagePacks::Pack *LanguagePacks::Active()
 {
-	return Find(Preferences::LanguagePack());
+	// The effectively active pack: the player's choice, or the built-in
+	// fallback when the choice is empty or stale (the game always loads at
+	// least one language pack).
+	for(const auto &pack : List())
+		if(pack.isActive)
+			return &pack;
+
+	return nullptr;
 }
 
 
@@ -366,7 +429,7 @@ bool LanguagePacks::DataVersionMatches(const Pack &pack, const string &dataVersi
 int LanguagePacks::CountEntries(const Pack &pack)
 {
 	int count = 0;
-	for(const auto &file : EngineFiles(pack))
+	for(const auto &file : EngineFiles(pack.path))
 	{
 		DataFile translations(file);
 		for(const DataNode &node : translations)

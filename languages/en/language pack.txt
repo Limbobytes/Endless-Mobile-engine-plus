@@ -1,0 +1,3 @@
+name "English"
+language "en"
+about "The engine's built-in language pack: the English UI text, keyed by stable identifiers. The game always loads at least one language pack; this one is active whenever no other pack is, and it is turned off automatically when another pack is activated."
