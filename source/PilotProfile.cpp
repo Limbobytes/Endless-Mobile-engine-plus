@@ -215,6 +215,10 @@ void PilotProfile::Load()
 
 		if(key == "conditions")
 			conditions.Load(child);
+		else if(key == "first name" && hasValue)
+			firstName = child.Token(1);
+		else if(key == "last name" && hasValue)
+			lastName = child.Token(1);
 		else if(key == "gamerules" && hasValue)
 		{
 			const string &presetName = child.Token(1);
@@ -261,6 +265,14 @@ void PilotProfile::Save()
 	if(!preset)
 		preset = &GameData::DefaultGamerules();
 	gamerules.Save(out, *preset);
+
+	// Remember the name parts, so the load screen can display them in the
+	// active language pack's order without loading the pilot.
+	if(!firstName.empty() || !lastName.empty())
+	{
+		out.Write("first name", firstName);
+		out.Write("last name", lastName);
+	}
 }
 
 
@@ -282,6 +294,28 @@ string PilotProfile::Identifier() const
 void PilotProfile::SetIdentifier(const string &pilotName)
 {
 	filePath = (Files::Pilots() / (pilotName + ".txt")).string();
+}
+
+
+
+const string &PilotProfile::FirstName() const
+{
+	return firstName;
+}
+
+
+
+const string &PilotProfile::LastName() const
+{
+	return lastName;
+}
+
+
+
+void PilotProfile::SetNames(const string &first, const string &last)
+{
+	firstName = first;
+	lastName = last;
 }
 
 

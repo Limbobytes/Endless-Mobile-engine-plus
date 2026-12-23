@@ -160,7 +160,7 @@ void MenuPanel::Draw()
 	if(player.IsLoaded() && !player.IsDead())
 	{
 		info.SetCondition("pilot loaded");
-		info.SetString("pilot", player.FirstName() + " " + player.LastName());
+		info.SetString("pilot", player.DisplayName());
 		if(player.Flagship())
 		{
 			const Ship &flagship = *player.Flagship();
@@ -178,7 +178,7 @@ void MenuPanel::Draw()
 	else if(player.IsLoaded())
 	{
 		info.SetCondition("pilot dead");
-		info.SetString("pilot", player.FirstName() + " " + player.LastName());
+		info.SetString("pilot", player.DisplayName());
 		info.SetString("ship", "You have died.");
 	}
 	else

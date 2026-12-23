@@ -28,6 +28,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Gamerules.h"
 #include "Government.h"
+#include "LanguagePacks.h"
 #include "Logger.h"
 #include "Messages.h"
 #include "Outfit.h"
@@ -863,11 +864,24 @@ const string &PlayerInfo::LastName() const
 
 
 
+// The player's name as displayed, in the active language pack's order. See
+// PlayerInfo.h.
+string PlayerInfo::DisplayName() const
+{
+	return OrderedName(FirstName(), LastName());
+}
+
+
+
 // Set the player's name. This will also set the saved game file name.
 void PlayerInfo::SetName(const string &first, const string &last)
 {
 	firstName = first;
 	lastName = last;
+	// Remember the name parts with the profile, so the load screen can display
+	// them in the active language pack's order.
+	if(pilot)
+		pilot->SetNames(firstName, lastName);
 	// The path for a particular pilot uses only the original name of the pilot.
 	if(!originalFirstName.empty())
 		return;

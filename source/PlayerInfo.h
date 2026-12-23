@@ -125,6 +125,11 @@ public:
 	// Get or set the player's name.
 	const std::string &FirstName() const;
 	const std::string &LastName() const;
+	// The player's name as displayed, in the active language pack's order:
+	// last name first when the pack declares `alt player name` (scripts that
+	// write the family name first), first name otherwise. Either name may be
+	// empty; then the other is shown alone, without a stray space.
+	std::string DisplayName() const;
 	void SetName(const std::string &first, const std::string &last);
 
 	// Get or change the current date.

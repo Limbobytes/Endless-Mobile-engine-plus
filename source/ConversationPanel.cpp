@@ -281,6 +281,42 @@ void ConversationPanel::UpdateTextDisplay()
 
 
 // Handle key presses.
+bool ConversationPanel::TextInput(const string &text)
+{
+	// Composed text from an input method (e.g. a touchscreen CJK keyboard)
+	// while the pilot's name is being entered. Any language's letters, digits,
+	// and punctuation are legitimate; only characters that cannot be used in a
+	// file name (the same FORBIDDEN set as the keyboard path) or control
+	// characters are dropped. The field state mirrors KeyDown's naming branch.
+	if(!choices.empty() || node < 0)
+		return false;
+
+	static const string FORBIDDEN = "/\\?*:|\"<>~";
+	// Prevent the name from being so large that it cannot be saved.
+	size_t MAX_NAME_LENGTH = 250;
+#if defined _WIN32
+	MAX_NAME_LENGTH -= PATH_LENGTH;
+#endif
+
+	string &name = (choice ? lastName : firstName);
+	string &otherName = (choice ? firstName : lastName);
+	for(char c : text)
+	{
+		unsigned char u = static_cast<unsigned char>(c);
+		if(u < 0x20 || u == 0x7F)
+			continue;
+		if(FORBIDDEN.find(c) != string::npos || name.size() + otherName.size() >= MAX_NAME_LENGTH)
+		{
+			flickerTime = 18;
+			break;
+		}
+		name += c;
+	}
+	return true;
+}
+
+
+
 bool ConversationPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
 	UI::UISound sound = UI::UISound::NORMAL;
@@ -347,7 +383,7 @@ bool ConversationPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comm
 		else if((key == SDLK_RETURN || key == SDLK_KP_ENTER) && !firstName.empty() && !lastName.empty())
 		{
 			// Display the name the player entered.
-			string name = "\t\tName: " + firstName + " " + lastName + ".\n";
+			string name = "\t\tName: " + player.DisplayName() + ".\n";
 			text.emplace_back(name);
 
 			player.SetName(firstName, lastName);

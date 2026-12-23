@@ -244,6 +244,8 @@ const vector<LanguagePacks::Pack> &LanguagePacks::List()
 				ParseRange(node, pack.dataMin, pack.dataMax);
 			else if(key == "justify")
 				pack.justifyText = !(node.Token(1) == "false" || node.Token(1) == "no");
+			else if(key == "alt player name")
+				pack.altPlayerName = !(node.Token(1) == "false" || node.Token(1) == "no");
 		}
 
 		if(pack.displayName.empty())
@@ -513,6 +515,22 @@ string LanguagePacks::GetStringFormat(const char *id, const string &arg)
 	if(pos != string::npos)
 		result.replace(pos, 2, arg);
 	return result;
+}
+
+
+
+bool LanguagePacks::AltPlayerName()
+{
+	// Cached like the dictionary: the active pack cannot change mid-session
+	// (a pack change takes effect on restart), and display paths query this
+	// every frame.
+	static int mode = -1;
+	if(mode < 0)
+	{
+		const Pack *pack = Active();
+		mode = (pack && pack->altPlayerName) ? 1 : 0;
+	}
+	return mode;
 }
 
 

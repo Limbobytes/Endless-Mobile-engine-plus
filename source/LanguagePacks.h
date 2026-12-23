@@ -79,6 +79,15 @@ public:
 		// preference to left, once, at activation (see Activate).
 		bool justifyText = true;
 
+		// Whether this pack wants the player's name displayed with the last
+		// name before the first name (`alt player name true` in the manifest).
+		// Scripts like Chinese write the family name first; without this flag
+		// the engine composes "first last", which reads as given-name-first
+		// ("华强刘") in those locales. The display order affects composed
+		// names only; <first>/<last> substitutions in data text are ordered by
+		// the data itself.
+		bool altPlayerName = false;
+
 		// Whether the pack is a compressed zip archive, read directly, instead
 		// of a folder.
 		bool isArchive = false;
@@ -174,6 +183,11 @@ public:
 	// text renderer; it never modifies stored strings or game logic. Returns a
 	// reference that stays valid (the dictionary outlives the session, and a
 	// miss returns the given string).
+	// Whether the active pack wants the player's name displayed with the last
+	// name before the first name (see Pack::altPlayerName). Fixed for the
+	// session, like the dictionary: a pack change takes effect on restart.
+	static bool AltPlayerName();
+
 	static const std::string &Translate(const std::string &text);
 
 	// Format a translated string: translate the format, then substitute its
@@ -193,6 +207,17 @@ inline std::string Localize(const std::string &text)
 inline std::string LocalizeFormat(const std::string &format, const std::string &arg)
 {
 	return LanguagePacks::LocalizeFormat(format, arg);
+}
+
+// Compose a person's name in the active pack's display order: last name
+// first when the pack declares `alt player name` (scripts that write the
+// family name first), first name otherwise. Either name may be empty; then
+// the other is returned alone, without a stray space.
+inline std::string OrderedName(const std::string &first, const std::string &last)
+{
+	if(LanguagePacks::AltPlayerName())
+		return last.empty() ? first : (first.empty() ? last : last + " " + first);
+	return first.empty() ? last : (last.empty() ? first : first + " " + last);
 }
 
 // Convenience wrappers for the identifier-based UI strings (see GetString).

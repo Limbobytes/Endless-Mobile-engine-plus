@@ -62,6 +62,9 @@ public:
 protected:
 	// Event handlers.
 	virtual bool KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress) override;
+	// Composed text from an input method (e.g. a touchscreen CJK keyboard)
+	// while the pilot's name is being entered; see ConversationPanel.cpp.
+	bool TextInput(const std::string &text) override;
 	virtual bool Click(int x, int y, MouseButton button, int clicks) override;
 	virtual bool Drag(double dx, double dy) override;
 	virtual bool Scroll(double dx, double dy) override;

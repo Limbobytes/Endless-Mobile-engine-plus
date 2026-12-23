@@ -91,10 +91,22 @@ public:
 	// Update GameData to use the gamerules from this pilot.
 	void ApplyGamerules() const;
 
+	// The pilot's name parts, as entered at creation. Saved with the profile
+	// so screens that list pilots (e.g. the load screen) can display the name
+	// in the active language pack's order without loading the pilot. Empty
+	// for profiles saved before these fields existed.
+	const std::string &FirstName() const;
+	const std::string &LastName() const;
+	void SetNames(const std::string &first, const std::string &last);
+
 
 private:
 	std::string filePath;
 	bool isLoaded = false;
+
+	// The pilot's name parts (see FirstName/LastName).
+	std::string firstName;
+	std::string lastName;
 
 	// The individual save files that make up this pilot.
 	std::vector<std::pair<std::string, std::filesystem::file_time_type>> files;

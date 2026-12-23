@@ -188,7 +188,12 @@ void LoadPanel::Draw()
 			if(pilot == selectedPilot)
 				FillShader::Fill(zone, Color(.1 * alpha, 0.));
 			const int textWidth = pilotBox.Width() - 2. * hTextPad;
-			font.Draw({identifier, {textWidth, Truncate::BACK}}, textPoint, Color((isHighlighted ? .7 : .5) * alpha, 0.));
+			// Display the name in the active language pack's order; profiles
+			// saved before the name fields existed fall back to the identifier
+			// (the save file's base name).
+			const string &displayName = (pilot->FirstName().empty() && pilot->LastName().empty())
+				? identifier : OrderedName(pilot->FirstName(), pilot->LastName());
+			font.Draw({displayName, {textWidth, Truncate::BACK}}, textPoint, Color((isHighlighted ? .7 : .5) * alpha, 0.));
 			if (alpha > 0)
 				AddZone(zone, [this, zone]() { Click(zone.Center().X(), zone.Center().Y(), MouseButton::LEFT, 1); });
 		}

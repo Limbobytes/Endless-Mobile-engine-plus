@@ -381,6 +381,45 @@ void DialogPanel::Resize()
 
 
 
+bool DialogPanel::TextInput(const string &text)
+{
+	// Composed text from an input method (e.g. a touchscreen CJK keyboard).
+	// Any language's letters, digits, and punctuation are legitimate; only
+	// control characters, which cannot be displayed or saved, are dropped.
+	// The int/double branches mirror KeyDown's filters exactly.
+	if(!AcceptsInput())
+		return false;
+
+	string filtered;
+	for(char c : text)
+	{
+		unsigned char u = static_cast<unsigned char>(c);
+		if(u >= 0x20 && u != 0x7F)
+			filtered += c;
+	}
+	if(filtered.empty())
+		return true;
+
+	if(stringFun)
+		input += filtered;
+	else if(intFun || doubleFun)
+	{
+		for(char c : filtered)
+		{
+			if(c >= '0' && c <= '9')
+				input += c;
+			else if(c == '-' && input.empty())
+				input += c;
+			else if(c == '.' && doubleFun && !std::count(input.begin(), input.end(), '.'))
+				input += c;
+		}
+	}
+	isOkDisabled = !ValidateInput();
+	return true;
+}
+
+
+
 bool DialogPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command, bool isNewPress)
 {
 	auto it = KEY_MAP.find(key);
