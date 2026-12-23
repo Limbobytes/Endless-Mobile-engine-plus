@@ -36,6 +36,13 @@ namespace {
 	// The manifest file stored at the root of a language pack.
 	const char *const MANIFEST_NAME = "language pack.txt";
 
+	// A language pack's commodity-name dictionary. Commodity names are
+	// identifiers, so this file is loaded into a dictionary of its own (see
+	// CommodityTranslate) and deliberately kept out of the general display
+	// dictionary BuildDictionary builds, where a common-word name like "Food"
+	// would be hit by word-level matching and corrupt prose.
+	const char *const COMMODITY_FILE = "commodities.txt";
+
 	// The display-time dictionary of the active pack's engine/ overrides, built
 	// lazily on the first lookup and kept for the session (a pack change takes
 	// effect on restart).
@@ -135,10 +142,52 @@ namespace {
 
 		for(const auto &file : EngineFiles(pack->path))
 		{
+			// engine/commodities.txt holds the commodity-name dictionary, loaded
+			// separately by LoadCommodities; keep it out of the general display
+			// dictionary so commodity names never take part in word-level matching.
+			if(file.filename() == COMMODITY_FILE)
+				continue;
 			DataFile translations(file);
 			for(const DataNode &node : translations)
 				if(node.Size() >= 2)
 					dictionary[node.Token(0)] = node.Token(1);
+		}
+	}
+
+	// The commodity-name dictionary of the active pack, built lazily from
+	// engine/commodities.txt and kept separate from the general display
+	// dictionary (BuildDictionary skips that file). Commodity names are
+	// identifiers, so they must never take part in word-level matching; this
+	// dictionary is consulted only where a commodity name is injected into
+	// composed text (LanguagePacks::CommodityTranslate).
+	unordered_map<string, string> &CommodityDictionary()
+	{
+		static unordered_map<string, string> dictionary;
+		return dictionary;
+	}
+
+	bool &CommodityDictionaryBuilt()
+	{
+		static bool built = false;
+		return built;
+	}
+
+	void LoadCommodities()
+	{
+		CommodityDictionaryBuilt() = true;
+
+		const LanguagePacks::Pack *pack = LanguagePacks::Active();
+		if(!pack)
+			return;
+
+		for(const auto &file : EngineFiles(pack->path))
+		{
+			if(file.filename() != COMMODITY_FILE)
+				continue;
+			DataFile translations(file);
+			for(const DataNode &node : translations)
+				if(node.Size() >= 2)
+					CommodityDictionary()[node.Token(0)] = node.Token(1);
 		}
 	}
 
@@ -531,6 +580,22 @@ bool LanguagePacks::AltPlayerName()
 		mode = (pack && pack->altPlayerName) ? 1 : 0;
 	}
 	return mode;
+}
+
+
+
+string LanguagePacks::CommodityTranslate(const string &name)
+{
+	if(!CommodityDictionaryBuilt())
+		LoadCommodities();
+
+	auto it = CommodityDictionary().find(name);
+	if(it != CommodityDictionary().end())
+		return it->second;
+
+	// No translation: the identifier itself is the English name. The stored
+	// commodity name is never modified - only this display copy is returned.
+	return name;
 }
 
 

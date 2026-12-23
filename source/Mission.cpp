@@ -23,6 +23,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Format.h"
 #include "GameData.h"
 #include "Government.h"
+#include "LanguagePacks.h"
 #include "Logger.h"
 #include "Messages.h"
 #include "Phrase.h"
@@ -1630,7 +1631,14 @@ Mission Mission::Instantiate(const PlayerInfo &player, const shared_ptr<Ship> &b
 	map<string, string> subs;
 	GameData::GetTextReplacements().Substitutions(subs);
 	substitutions.Substitutions(subs);
-	subs["<commodity>"] = result.cargo;
+	// Commodity names are identifiers: trade prices, cargo holds, missions,
+	// and save files all match them by name, so the stored name (result.cargo)
+	// stays English. CommodityTranslate consults the pack's isolated commodity
+	// dictionary (engine/commodities.txt), never the general display dictionary,
+	// so a common-word name like "Food" cannot corrupt prose via word-level
+	// matching. <cargo> below reuses this translated name; its "tons of" unit
+	// words come from Format and stay English for now.
+	subs["<commodity>"] = LanguagePacks::CommodityTranslate(result.cargo);
 	subs["<tons>"] = Format::MassString(result.cargoSize);
 	subs["<cargo>"] = Format::CargoString(result.cargoSize, subs["<commodity>"]);
 	subs["<bunks>"] = to_string(result.passengers);

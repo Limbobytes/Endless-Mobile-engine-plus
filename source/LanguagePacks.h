@@ -190,6 +190,17 @@ public:
 
 	static const std::string &Translate(const std::string &text);
 
+	// Translate a commodity name for display. Commodity names are identifiers
+	// (trade prices, cargo holds, missions, and save files all match them by
+	// name), so they are kept in a dictionary of their own - engine/
+	// commodities.txt in the active pack - instead of the general display
+	// dictionary, where a common-word name like "Food" would be hit by
+	// word-level matching and corrupt untranslated prose. Consult this only
+	// where a commodity name is injected into composed text (e.g. the mission
+	// <commodity> placeholder). Returns the name itself (English) when the
+	// active pack has no translation. The stored name is never modified.
+	static std::string CommodityTranslate(const std::string &name);
+
 	// Format a translated string: translate the format, then substitute its
 	// first "%s" placeholder with the given argument. Use this for composed
 	// strings (e.g. dialogs naming a file) that the renderer cannot translate as
