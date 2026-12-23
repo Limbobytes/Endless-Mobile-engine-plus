@@ -351,7 +351,7 @@ void ExtensionPanel::DrawLanguages()
 	}
 
 	if(packs.empty())
-		table.Draw(Localize("(No language packs loaded.)"), medium);
+		table.Draw(GetString("extensions.language.empty-list"), medium);
 
 	// Return to drawing on the screen.
 	target.Deactivate();
@@ -652,16 +652,15 @@ bool ExtensionPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &command
 		// read directly.
 		AndroidFile file;
 		string name;
-		const string data = file.GetFile(Localize("Select a language pack (.zip)"), "*/*", name);
+		const string data = file.GetFile(GetString("extensions.language.import-title"), "*/*", name);
 		if(data.empty() || !LanguagePacks::ImportArchive(name, data))
 		{
 			if(!data.empty())
-				GetUI().Push(DialogPanel::Info(LocalizeFormat("Unable to import the language pack \"%s\".", name)));
+				GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.language.import-failed", name)));
 			return true;
 		}
 		Refresh();
-		GetUI().Push(DialogPanel::Info(LocalizeFormat("Imported the language pack \"%s\". "
-			"Activate it in the list, then restart the game to use it.", name)));
+		GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.language.imported", name)));
 	}
 #endif
 	else if(key == 'b' || key == SDLK_ESCAPE || key == SDLK_AC_BACK || command.Has(Command::MENU))
@@ -958,27 +957,32 @@ void ExtensionPanel::RenderLanguageDescription()
 	{
 		text = pack->displayName + "\n";
 		if(!pack->language.empty())
-			text += Localize("Language: ") + pack->language + "\n";
+			text += GetStringFormat("extensions.language.language-label", pack->language) + "\n";
 		if(pack->engineMin.empty() && pack->engineMax.empty())
-			text += Localize("Engine: any") + "\n";
+			text += GetString("extensions.language.engine-any") + "\n";
 		else
-			text += Localize("Engine: ") + FormatRange(pack->engineMin, pack->engineMax) + "\n";
+			text += GetStringFormat("extensions.language.engine-label",
+				FormatRange(pack->engineMin, pack->engineMax)) + "\n";
 		if(pack->dataMin.empty() && pack->dataMax.empty())
-			text += Localize("Data: any") + "\n";
+			text += GetString("extensions.language.data-any") + "\n";
 		else
-			text += Localize("Data: ") + FormatRange(pack->dataMin, pack->dataMax) + "\n";
-		text += Localize("Entries: ") + to_string(LanguagePacks::CountEntries(*pack)) + "\n";
-		text += Localize("Path: ") + pack->path.string() + "\n";
-		text += Localize("Status: ") + Localize(pack->isActive ? "active" : "not active") + "\n";
+			text += GetStringFormat("extensions.language.data-label",
+				FormatRange(pack->dataMin, pack->dataMax)) + "\n";
+		text += GetStringFormat("extensions.language.entries-label",
+			to_string(LanguagePacks::CountEntries(*pack))) + "\n";
+		// The path and status fields share the Data page's identifiers: the
+		// wording is identical across the panel's pages.
+		text += GetStringFormat("extensions.data.path-label", pack->path.string()) + "\n";
+		text += GetStringFormat("extensions.data.status-label", GetString(pack->isActive
+			? "extensions.data.status-active" : "extensions.data.status-not-active")) + "\n";
 		if(!pack->about.empty())
 			text += "\n" + pack->about + "\n";
 	}
 	else
-		text = Localize("No language pack selected.") + "\n";
+		text = GetString("extensions.language.none-selected") + "\n";
 
 	// The import instructions are always shown at the end.
-	text += "\n" + Localize("Import and activate a language pack to translate the game's text. "
-		"The change takes effect after a restart.");
+	text += "\n" + GetString("extensions.language.help");
 
 	// Wrap the text and compute its height, so that we know the scroll bounds.
 	WrappedText wrap(font);
@@ -1142,7 +1146,7 @@ void ExtensionPanel::DeleteLanguage()
 	selectedLanguage.clear();
 	Refresh();
 
-	GetUI().Push(DialogPanel::Info(LocalizeFormat("Deleted the language pack \"%s\".", displayName)));
+	GetUI().Push(DialogPanel::Info(GetStringFormat("extensions.language.deleted", displayName)));
 }
 
 
@@ -1157,9 +1161,8 @@ void ExtensionPanel::WarnIfLanguageDataRangeMismatch(const string &dataVersion)
 	if(LanguagePacks::DataVersionMatches(*pack, dataVersion))
 		return;
 
-	GetUI().Push(DialogPanel::Info(LocalizeFormat(
-		"Warning: the active language pack does not support data version %s; its translations may not apply correctly.",
-		dataVersion)));
+	GetUI().Push(DialogPanel::Info(GetStringFormat(
+		"extensions.language.data-unsupported", dataVersion)));
 }
 
 
@@ -1175,22 +1178,22 @@ void ExtensionPanel::WarnIfLanguageVersionMismatch(const string &name)
 
 	string reasons;
 	if(!LanguagePacks::EngineVersionMatches(*pack))
-		reasons += Localize("engine version ") + LanguagePacks::EngineVersionString();
+		reasons += GetStringFormat("extensions.language.reason-engine",
+			LanguagePacks::EngineVersionString());
 
 	const DataPackages::Package *dataPackage = DataPackages::Active();
 	if(dataPackage && !dataPackage->version.empty()
 		&& !LanguagePacks::DataVersionMatches(*pack, dataPackage->version))
 	{
 		if(!reasons.empty())
-			reasons += Localize(" and ");
-		reasons += Localize("data version ") + dataPackage->version;
+			reasons += GetString("extensions.language.reason-conjunction");
+		reasons += GetStringFormat("extensions.language.reason-data", dataPackage->version);
 	}
 	if(reasons.empty())
 		return;
 
-	GetUI().Push(DialogPanel::Info(LocalizeFormat(
-		"Warning: this language pack does not match the current %s; its translations may not apply correctly.",
-		reasons)));
+	GetUI().Push(DialogPanel::Info(GetStringFormat(
+		"extensions.language.mismatch-title", reasons)));
 }
 
 

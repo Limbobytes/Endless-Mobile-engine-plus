@@ -54,3 +54,29 @@
 
 # --- Preferences panel: Plugins page (F1) ---
 `prefs.plugins.delete-builtin` `"%s" is built into the engine and cannot be deleted. It can be turned off in this list instead.`
+
+# --- Extensions panel: Language page ---
+"extensions.language.empty-list" "(No language packs loaded.)"
+"extensions.language.language-label" "Language: %s"
+"extensions.language.engine-any" "Engine: any"
+"extensions.language.engine-label" "Engine: %s"
+"extensions.language.data-any" "Data: any"
+"extensions.language.data-label" "Data: %s"
+"extensions.language.entries-label" "Entries: %s"
+"extensions.language.none-selected" "No language pack selected."
+"extensions.language.help" "Import and activate a language pack to translate the game's text. The change takes effect after a restart."
+"extensions.language.import-title" "Select a language pack (.zip)"
+`extensions.language.import-failed` `Unable to import the language pack "%s".`
+`extensions.language.imported` `Imported the language pack "%s". Activate it in the list, then restart the game to use it.`
+`extensions.language.deleted` `Deleted the language pack "%s".`
+"extensions.language.data-unsupported" "Warning: the active language pack does not support data version %s; its translations may not apply correctly."
+"extensions.language.mismatch-title" "Warning: this language pack does not match the current %s; its translations may not apply correctly."
+"extensions.language.reason-engine" "engine version %s"
+"extensions.language.reason-data" "data version %s"
+"extensions.language.reason-conjunction" " and "
+
+# --- Preferences panel: Plugins page (SAF import / delete) ---
+"prefs.plugins.import-title" "Select plugin zipfile"
+"prefs.plugins.installed-restart" "Plugin installed. Endless Sky needs to be restarted."
+"prefs.plugins.removed-restart" "Plugin removed. Endless Sky needs to be restarted."
+"prefs.plugins.remove-failed" "Failed to remove plugin."

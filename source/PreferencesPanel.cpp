@@ -306,11 +306,11 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 		// Import plugin
 		AndroidFile af;
 		SDL_Log("Unzipping Plugin");
-		bool success = af.GetAndUnzipPlugin("Select plugin zipfile", Files::Config() / "plugins");
+		bool success = af.GetAndUnzipPlugin(GetString("prefs.plugins.import-title"), Files::Config() / "plugins");
 		SDL_Log("Plugin unzipped: %s", success ? "true": "false");
 		if (success)
 		{
-			GetUI().Push(DialogPanel::CallFunctionIfOk(&GetUI(), &UI::Quit, "Plugin installed. Endless Sky needs to be restarted."));
+			GetUI().Push(DialogPanel::CallFunctionIfOk(&GetUI(), &UI::Quit, GetString("prefs.plugins.installed-restart")));
 		}
 		SDL_Log("Dialog pushed");
 		// else error has already been reported
@@ -329,11 +329,11 @@ bool PreferencesPanel::KeyDown(SDL_Keycode key, Uint16 mod, const Command &comma
 				GetUI().Push(DialogPanel::Info(GetStringFormat("prefs.plugins.delete-builtin", plugin->name)));
 			else if (Files::RmDir(plugin_path))
 			{
-				GetUI().Push(DialogPanel::CallFunctionIfOk(&GetUI(), &UI::Quit, "Plugin removed. Endless Sky needs to be restarted."));
+				GetUI().Push(DialogPanel::CallFunctionIfOk(&GetUI(), &UI::Quit, GetString("prefs.plugins.removed-restart")));
 			}
 			else
 			{
-				GetUI().Push(DialogPanel::Info("Failed to remove plugin."));
+				GetUI().Push(DialogPanel::Info(GetString("prefs.plugins.remove-failed")));
 			}
 		}
 	}
