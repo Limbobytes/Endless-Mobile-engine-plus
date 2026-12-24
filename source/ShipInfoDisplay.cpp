@@ -20,6 +20,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "CategoryType.h"
 #include "Color.h"
 #include "Depreciation.h"
+#include "LanguagePacks.h"
 #include "shader/FillShader.h"
 #include "text/Format.h"
 #include "GameData.h"
@@ -176,11 +177,11 @@ void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &playe
 	if(depreciated == fullCost)
 		attributeLabels.push_back("cost:");
 	else
-	{
-		ostringstream out;
-		out << "cost (" << (100 * depreciated) / fullCost << "%):";
-		attributeLabels.push_back(out.str());
-	}
+		// Identifier-keyed format: the percentage varies per ship, so a static
+		// dictionary key cannot cover it; the translation controls the punctuation
+		// around the number (e.g. full-width parentheses in CJK).
+		attributeLabels.push_back(GetStringFormat("ui.cost-percent",
+			to_string((100 * depreciated) / fullCost)));
 	attributeValues.push_back(Format::AbbreviatedNumber(depreciated));
 	attributesHeight += 20;
 

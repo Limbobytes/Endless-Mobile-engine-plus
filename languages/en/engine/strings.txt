@@ -258,3 +258,6 @@
 # --- Landing refusal messages (2026-12-24) ---
 "planet.authorities-refuse-land" "The authorities on %s refuse to let you land."
 "planet.authorities-clear-land" "The authorities on this %s refuse to clear you to land here."
+
+# --- Dynamic attribute label (2026-12-24): percent varies per ship ---
+"ui.cost-percent" "cost (%s%):"

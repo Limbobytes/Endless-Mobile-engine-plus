@@ -18,6 +18,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "Depreciation.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "LanguagePacks.h"
 #include "Outfit.h"
 #include "PlayerInfo.h"
 #include "Weapon.h"
@@ -327,11 +328,10 @@ void OutfitInfoDisplay::UpdateRequirements(const Outfit &outfit, const PlayerInf
 	if(buyValue == cost)
 		requirementLabels.push_back("cost:");
 	else
-	{
-		ostringstream out;
-		out << "cost (" << (100 * buyValue) / cost << "%):";
-		requirementLabels.push_back(out.str());
-	}
+		// Identifier-keyed format, shared with the ship info panel's depreciated
+		// cost label (ui.cost-percent); see ShipInfoDisplay.cpp.
+		requirementLabels.push_back(GetStringFormat("ui.cost-percent",
+			to_string((100 * buyValue) / cost)));
 	requirementValues.push_back(buyValue ? Format::AbbreviatedNumber(buyValue) : "free");
 	requirementsHeight += 20;
 
