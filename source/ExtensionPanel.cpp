@@ -501,8 +501,14 @@ void ExtensionPanel::DrawFonts()
 	// style as the enabled-state checkboxes of the list: touch devices have no
 	// keyboard for the 'r' key. Built-in fonts keep the role from the manifest,
 	// so they get no selector.
+	// Bind the list to a named reference so it outlives `selected`: FontList()
+	// returns by value, and a pointer into the temporary would dangle the moment
+	// the loop ends - the role read below for the checkbox state, and the name and
+	// category captured by the click handlers, would then read freed memory.
+	// (RenderFontDescription already binds it this way; the selector did not.)
+	const auto &fonts = FontRegistry::FontList();
 	const FontRegistry::Font *selected = nullptr;
-	for(const auto &font : FontRegistry::FontList())
+	for(const auto &font : fonts)
 		if(font.name == selectedFont)
 		{
 			selected = &font;
