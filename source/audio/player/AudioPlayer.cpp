@@ -90,15 +90,6 @@ void AudioPlayer::Update()
 		for(ALuint &buffer : buffers)
 			audioSupplier->NextChunk(buffer, spatial);
 		alSourceQueueBuffers(alSource, buffers.size(), buffers.data());
-
-		// The queue holds only a few buffers, so a single long frame (e.g. a
-		// slow software-rendered frame while loading) can starve it: OpenAL
-		// then stops the source, and queueing buffers alone does not restart
-		// it. Resume playback, or the sound dies mid-way.
-		ALint state;
-		alGetSourcei(alSource, AL_SOURCE_STATE, &state);
-		if(state == AL_STOPPED)
-			alSourcePlay(alSource);
 	}
 }
 
