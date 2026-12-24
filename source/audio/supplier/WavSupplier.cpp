@@ -34,7 +34,13 @@ WavSupplier::WavSupplier(const Sound &sound, bool is3x, bool looping)
 size_t WavSupplier::MaxChunks() const
 {
 	if(isLooping)
-		return 2;
+		// Deep buffer for looping sounds: they are continuous, so a shallow
+		// queue (the old 2 chunks ≈ 250ms) starves on a single slow frame,
+		// which stops the OpenAL source and forces a discontinuous restart
+		// (the audible ~0.2s gap-and-repeat). 8 chunks ≈ 660ms absorbs hitches
+		// without interrupting the loop. Must match MAX_INITIAL_BUFFERS, which
+		// caps how many buffers the player queues at init.
+		return 8;
 	else if(wasStarted && !currentSample)
 		return 0;
 	else

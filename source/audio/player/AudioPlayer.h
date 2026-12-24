@@ -77,7 +77,11 @@ protected:
 
 protected:
 	/// The maximum number of buffers to queue up synchronously when the player is initialized.
-	static constexpr size_t MAX_INITIAL_BUFFERS = 3;
+	/// 8 chunks (~660ms at 60fps) so a single slow frame does not drain the queue and
+	/// starve the source; looping sounds especially need this to stay continuous (a shallow
+	/// 3-chunk/250ms queue starved on hitches and forced discontinuous restarts). Keep in
+	/// step with WavSupplier::MaxChunks for looping sounds.
+	static constexpr size_t MAX_INITIAL_BUFFERS = 8;
 
 	SoundCategory category;
 	bool spatial;
