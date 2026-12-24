@@ -26,6 +26,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/FontSet.h"
 #include "GameData.h"
 #include "Government.h"
+#include "LanguagePacks.h"
 #include "Information.h"
 #include "Interface.h"
 #include "ItemInfoDisplay.h"
@@ -358,7 +359,9 @@ bool MapSalesPanel::DrawHeader(Point &corner, const string &category)
 
 	const Color &textColor = *GameData::Colors().Get(hide ? "medium" : "bright");
 	const Font &bigFont = FontSet::Get(18);
-	bigFont.Draw(category, corner + Point(30., 15.), textColor);
+	// Draw the translated category name; `category` itself stays the English
+	// identifier for the collapsed set and ClickCategory below.
+	bigFont.Draw(LanguagePacks::CommodityTranslate(category), corner + Point(30., 15.), textColor);
 	AddZone(Rectangle::FromCorner(corner, Point(WIDTH, 40.)), [this, category](){ ClickCategory(category); });
 	corner.Y() += 40.;
 

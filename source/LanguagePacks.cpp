@@ -48,6 +48,12 @@ namespace {
 	// "passengers" / "a passenger" words). Same isolation rules apply.
 	const char *const SUBSTITUTION_FILE = "substitutions.txt";
 
+	// Category names (ship / outfit / bay types). Like commodity names they are
+	// data identifiers - ships, outfits, and collapse/filter state all reference
+	// them by name - so they are translated through the same isolated
+	// dictionary at display points, never renamed in the data.
+	const char *const CATEGORY_FILE = "categories.txt";
+
 	// The display-time dictionary of the active pack's engine/ overrides, built
 	// lazily on the first lookup and kept for the session (a pack change takes
 	// effect on restart).
@@ -147,11 +153,13 @@ namespace {
 
 		for(const auto &file : EngineFiles(pack->path))
 		{
-			// engine/commodities.txt and engine/substitutions.txt hold the
-			// isolated injected-value dictionary, loaded separately by
-			// LoadCommodities; keep them out of the general display dictionary
-			// so these values never take part in word-level matching.
-			if(file.filename() == COMMODITY_FILE || file.filename() == SUBSTITUTION_FILE)
+			// engine/commodities.txt, engine/substitutions.txt and
+			// engine/categories.txt hold the isolated injected-value
+			// dictionary, loaded separately by LoadCommodities; keep them out
+			// of the general display dictionary so these values never take
+			// part in word-level matching.
+			if(file.filename() == COMMODITY_FILE || file.filename() == SUBSTITUTION_FILE
+				|| file.filename() == CATEGORY_FILE)
 				continue;
 			DataFile translations(file);
 			for(const DataNode &node : translations)
@@ -188,7 +196,8 @@ namespace {
 
 		for(const auto &file : EngineFiles(pack->path))
 		{
-			if(file.filename() != COMMODITY_FILE && file.filename() != SUBSTITUTION_FILE)
+			if(file.filename() != COMMODITY_FILE && file.filename() != SUBSTITUTION_FILE
+				&& file.filename() != CATEGORY_FILE)
 				continue;
 			DataFile translations(file);
 			for(const DataNode &node : translations)

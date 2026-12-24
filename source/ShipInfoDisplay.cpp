@@ -321,11 +321,12 @@ void ShipInfoDisplay::UpdateAttributes(const Ship &ship, const PlayerInfo &playe
 		int totalBays = ship.BaysTotal(bayType);
 		if(totalBays)
 		{
-			// make sure the label is printed in lower case
-			string bayLabel = bayType;
+			// Translate the category name (isolated dictionary), then lower case
+			// it - a no-op for CJK - and embed it in the "bays" label template.
+			string bayLabel = LanguagePacks::CommodityTranslate(bayType);
 			transform(bayLabel.begin(), bayLabel.end(), bayLabel.begin(), ::tolower);
 
-			attributeLabels.emplace_back(bayLabel + " bays:");
+			attributeLabels.emplace_back(GetStringFormat("ui.bays", bayLabel));
 			attributeValues.emplace_back(to_string(totalBays));
 			attributesHeight += 20;
 		}

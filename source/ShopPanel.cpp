@@ -31,6 +31,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "GameData.h"
 #include "Gamerules.h"
 #include "Government.h"
+#include "LanguagePacks.h"
 #include "MapOutfitterPanel.h"
 #include "MapShipyardPanel.h"
 #include "Mission.h"
@@ -1165,6 +1166,9 @@ void ShopPanel::DrawMain()
 	for(const auto &cat : categories)
 	{
 		const string &category = cat.Name();
+		// Translated label for display; `category` stays the English identifier
+		// for the catalog lookup and the collapse-toggle zone payload below.
+		const string categoryLabel = LanguagePacks::CommodityTranslate(category);
 		map<string, vector<string>>::const_iterator it = catalog.find(category);
 		if(it == catalog.end())
 			continue;
@@ -1201,10 +1205,10 @@ void ShopPanel::DrawMain()
 
 		if(!isEmpty)
 		{
-			Point size(bigFont.Width(category) + 25., bigFont.Height());
+			Point size(bigFont.Width(categoryLabel) + 25., bigFont.Height());
 			categoryZones.emplace_back(Point(Screen::Left(), side.Y()) + .5 * size, size, category);
 			SpriteShader::Draw(isCollapsed ? collapsedArrow : expandedArrow, side + Point(10., 10.));
-			bigFont.Draw(category, side + Point(25., 0.), isCollapsed ? dim : bright);
+			bigFont.Draw(categoryLabel, side + Point(25., 0.), isCollapsed ? dim : bright);
 
 			if(point.X() != begin.X())
 			{
