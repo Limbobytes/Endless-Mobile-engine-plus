@@ -263,15 +263,19 @@ void WrappedText::Draw(const Point &topLeft, const Color &color) const
 			const string word(text.data() + w.Index(), w.Length());
 			// Raw drawing (see above): the word comes from the already-
 			// translated buffer, so translating it again would replace
-			// single-word dictionary keys inside prose.
+			// single-word dictionary keys inside prose. The word position must
+			// include topLeft: w.Pos() is relative to the text origin, not the
+			// screen (its omission shifted every truncated-Draw dialog right
+			// and down by the text-rect offset).
+			Point pos = w.Pos() + topLeft;
 			if(h == w.y && (i != words.size() - 1 && w.y == words[i + 1].y))
-				font->DrawAliasedRaw(word, w.Pos().X(), w.Pos().Y(), color);
+				font->DrawAliasedRaw(word, pos.X(), pos.Y(), color);
 			else
 			{
 				int width = -1;
 				const DisplayText truncated({word, {wrapWidth, truncate}});
 				font->DrawAliasedRaw(font->TruncateText(truncated, width),
-					w.Pos().X(), w.Pos().Y(), color);
+					pos.X(), pos.Y(), color);
 			}
 			h = w.y;
 		}
