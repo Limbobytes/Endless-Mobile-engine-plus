@@ -20,6 +20,7 @@ import android.database.Cursor;
 import android.database.Cursor;
 
 import android.util.Log;
+import android.view.View;
 
 /**
     SDL Activity.
@@ -355,6 +356,40 @@ public class ESActivity extends SDLActivity
     int[] load_file_lock = new int[1];
     int[] zip_file_lock = new int[1]; // 0 pending, 1 success, 2 failure
     String unzip_path;
+
+    // Set when the activity is paused, so the first re-focus afterwards is
+    // known to be a return from the background (not the initial launch).
+    static private boolean returnedFromBackground = false;
+
+    // Workaround: resuming after the device was flipped 180° in the background
+    // can leave the display layer offset by the front-camera cutout inset (the
+    // touch mapping stays correct, the picture is shifted). Tearing the
+    // SurfaceView down and up once forces the compositor to re-place it on the
+    // new window frame, restoring alignment. Only done on the first re-focus
+    // after returning from the background, never on initial launch.
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus)
+    {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && returnedFromBackground && mSurface != null)
+        {
+            returnedFromBackground = false;
+            // SDLSurface is package-private in org.libsdl.app; upcast to View to
+            // reach the public visibility/postDelayed API from this package.
+            final View surfaceView = mSurface;
+            surfaceView.setVisibility(View.GONE);
+            surfaceView.postDelayed(new Runnable() {
+                public void run() { surfaceView.setVisibility(View.VISIBLE); }
+            }, 50);
+        }
+    }
+
+    @Override
+    protected void onPause()
+    {
+        returnedFromBackground = true;
+        super.onPause();
+    }
 }
 
 
