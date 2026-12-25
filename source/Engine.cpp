@@ -129,8 +129,9 @@ namespace {
 		// If this ship has no name, show its model name instead.
 		string tag;
 		const string &gov = ship->GetGovernment()->DisplayName();
+		const string &noun = LanguagePacks::CommodityTranslate(ship->Noun());
 		if(!ship->GivenName().empty())
-			tag = gov + " " + ship->Noun() + " \"" + ship->GivenName() + "\": ";
+			tag = gov + " " + noun + " \"" + ship->GivenName() + "\": ";
 		else
 			tag = ship->DisplayModelName() + " (" + gov + "): ";
 
@@ -892,7 +893,8 @@ void Engine::Step(bool isActive)
 			targetAsteroid->Facing().Unit(),
 			targetAsteroid->GetFrame(step),
 			nullptr);
-		info.SetString("target name", targetAsteroid->DisplayName() + " " + targetAsteroid->Noun());
+		info.SetString("target name", targetAsteroid->DisplayName() + " "
+			+ LanguagePacks::CommodityTranslate(targetAsteroid->Noun()));
 
 		targetVector = targetAsteroid->Position() - camera.Center();
 
@@ -2997,7 +2999,7 @@ void Engine::DoCollection(Flotsam &flotsam)
 
 	// One of your ships picked up this flotsam. Describe who it was.
 	string name = (collectorIsFlagship ? "You" :
-			"Your " + collector->Noun() + " \"" + collector->GivenName() + "\"") + " picked up ";
+			"Your " + LanguagePacks::CommodityTranslate(collector->Noun()) + " \"" + collector->GivenName() + "\"") + " picked up ";
 	// Describe what they collected from this flotsam.
 	string commodity;
 	string message;

@@ -484,7 +484,8 @@ void AI::IssueAsteroidTarget(const shared_ptr<Minable> &targetAsteroid)
 	OrderSingle newOrder{Orders::Types::MINE};
 	newOrder.SetTargetAsteroid(targetAsteroid);
 	IssueOrder(newOrder,
-		"focusing fire on " + targetAsteroid->DisplayName() + " " + targetAsteroid->Noun() + ".");
+		"focusing fire on " + targetAsteroid->DisplayName() + " "
+			+ LanguagePacks::CommodityTranslate(targetAsteroid->Noun()) + ".");
 }
 
 
@@ -3091,7 +3092,8 @@ void AI::DoAppeasing(const shared_ptr<Ship> &ship, double *threshold) const
 	const Government *government = ship->GetGovernment();
 	const string &language = government->Language();
 	if(language.empty() || player.Conditions().Get("language: " + language))
-		Messages::Add({government->DisplayName() + " " + ship->Noun() + " \"" + ship->GivenName()
+		Messages::Add({government->DisplayName() + " " + LanguagePacks::CommodityTranslate(ship->Noun())
+			+ " \"" + ship->GivenName()
 			+ "\": Please, just take my cargo and leave me alone.",
 			GameData::MessageCategories().Get("low")});
 
@@ -4667,7 +4669,7 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			if(!next->GetPlanet()->CanLand())
 			{
 				message = GetStringFormat("planet.authorities-clear-land",
-					next->GetPlanet()->Noun());
+					LanguagePacks::CommodityTranslate(next->GetPlanet()->Noun()));
 				messageCategory = GameData::MessageCategories().Get("high");
 				UI::PlaySound(UI::UISound::FAILURE);
 			}
@@ -4715,7 +4717,7 @@ void AI::MovePlayer(Ship &ship, Command &activeCommands)
 			else if(!target->GetPlanet()->CanLand())
 			{
 				message = GetStringFormat("planet.authorities-clear-land",
-					target->GetPlanet()->Noun());
+					LanguagePacks::CommodityTranslate(target->GetPlanet()->Noun()));
 				messageCategory = GameData::MessageCategories().Get("high");
 				UI::PlaySound(UI::UISound::FAILURE);
 			}
