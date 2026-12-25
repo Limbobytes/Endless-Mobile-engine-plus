@@ -638,7 +638,9 @@ void ShipInfoPanel::DrawCargo(const Rectangle &bounds)
 			if(it.first == selectedCommodity)
 				table.DrawHighlight(backColor);
 
-			table.Draw(it.first, dim);
+			// Draw the translated commodity name; the identifier stays English
+			// for the zone payload and the selected-commodity comparison above.
+			table.Draw(LanguagePacks::CommodityTranslate(it.first), dim);
 			table.Draw(to_string(it.second), bright);
 
 			// Truncate the list if there is not enough space.

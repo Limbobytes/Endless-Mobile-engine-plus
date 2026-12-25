@@ -27,6 +27,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/Font.h"
 #include "text/FontSet.h"
 #include "GameData.h"
+#include "LanguagePacks.h"
 #include "Government.h"
 #include "Information.h"
 #include "Interface.h"
@@ -908,7 +909,9 @@ void MapDetailPanel::DrawInfo()
 		// Add the click zone for this commodity.
 		clickZones.emplace_back(Rectangle::FromCorner(Point(Screen::Left(), uiPoint.Y()), Point(170, 20)), i);
 
-		font.Draw(commodity.name, uiPoint, color);
+		// Draw the translated commodity name; the identifier stays English for
+		// the trade-price lookups and the click-zone index above.
+		font.Draw(LanguagePacks::CommodityTranslate(commodity.name), uiPoint, color);
 
 		string price;
 		if(canView && otherIsInhabited)

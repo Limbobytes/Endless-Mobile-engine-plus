@@ -23,6 +23,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "text/FontSet.h"
 #include "text/Format.h"
 #include "GameData.h"
+#include "LanguagePacks.h"
 #include "Information.h"
 #include "Interface.h"
 #include "MapDetailPanel.h"
@@ -191,7 +192,9 @@ void TradingPanel::Draw()
 
 		bool isSelected = (i++ == selectedRow);
 		const Color &color = (isSelected ? selected : unselected);
-		font.Draw(commodity.name, Point(MIN_X + NAME_X, y), color);
+		// Draw the translated commodity name; the identifier stays English for
+		// the price/cargo/basis lookups above.
+		font.Draw(LanguagePacks::CommodityTranslate(commodity.name), Point(MIN_X + NAME_X, y), color);
 
 		if(price)
 		{
