@@ -188,11 +188,28 @@ void LoadPanel::Draw()
 			if(pilot == selectedPilot)
 				FillShader::Fill(zone, Color(.1 * alpha, 0.));
 			const int textWidth = pilotBox.Width() - 2. * hTextPad;
-			// Display the name in the active language pack's order; profiles
-			// saved before the name fields existed fall back to the identifier
-			// (the save file's base name).
-			const string &displayName = (pilot->FirstName().empty() && pilot->LastName().empty())
-				? identifier : OrderedName(pilot->FirstName(), pilot->LastName());
+			// Display the name in the active language pack's order. Profiles
+			// saved before the name fields existed have neither: split the
+			// identifier the same way the save-file "pilot" line is parsed
+			// (first token = first name, second = last name), so the alt-
+			// player-name order applies to legacy pilots too.
+			string displayName;
+			if(pilot->FirstName().empty() && pilot->LastName().empty())
+			{
+				size_t space = identifier.find(' ');
+				string first = (space == string::npos) ? identifier : identifier.substr(0, space);
+				string last;
+				if(space != string::npos)
+				{
+					size_t second = identifier.find(' ', space + 1);
+					last = (second == string::npos)
+						? identifier.substr(space + 1)
+						: identifier.substr(space + 1, second - space - 1);
+				}
+				displayName = OrderedName(first, last);
+			}
+			else
+				displayName = OrderedName(pilot->FirstName(), pilot->LastName());
 			font.Draw({displayName, {textWidth, Truncate::BACK}}, textPoint, Color((isHighlighted ? .7 : .5) * alpha, 0.));
 			if (alpha > 0)
 				AddZone(zone, [this, zone]() { Click(zone.Center().X(), zone.Center().Y(), MouseButton::LEFT, 1); });
