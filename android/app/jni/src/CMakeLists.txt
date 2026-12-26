@@ -295,6 +295,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/text/Font.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/FontRegistry.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/FontSet.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/text/GlyphCacheArchive.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/Format.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/Table.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/text/TextureAtlas.cpp
@@ -314,6 +315,7 @@ add_library(main SHARED
    ${CMAKE_SOURCE_DIR}/../../../source/Weather.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/Wormhole.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/ZipFile.cpp
+   ${CMAKE_SOURCE_DIR}/../../../source/ZipWriter.cpp
    ${CMAKE_SOURCE_DIR}/../../../source/ZoomGesture.cpp
 
    ${CMAKE_SOURCE_DIR}/src/minizip/ioapi.c
