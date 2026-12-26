@@ -39,3 +39,21 @@ const Font &FontSet::Get(int size)
 {
 	return fonts[size];
 }
+
+
+
+Font &FontSet::GetMutable(int size)
+{
+	return fonts[size];
+}
+
+
+
+vector<int> FontSet::Sizes()
+{
+	vector<int> sizes;
+	sizes.reserve(fonts.size());
+	for(const auto &it : fonts)
+		sizes.push_back(it.first);
+	return sizes;
+}

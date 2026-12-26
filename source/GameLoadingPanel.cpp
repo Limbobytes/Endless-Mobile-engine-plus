@@ -33,6 +33,7 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 #include "TaskQueue.h"
 #include "text/Font.h"
 #include "text/FontSet.h"
+#include "text/GlyphCacheArchive.h"
 #include "UI.h"
 
 #include "opengl.h"
@@ -67,6 +68,14 @@ void GameLoadingPanel::WarmGlyphs()
 	if(!glyphCorpusBuilt)
 	{
 		glyphCorpusBuilt = true;
+		// A glyph cache that matches the active language pack, the engine,
+		// and the font chain skips the rasterizing entirely.
+		if(GlyphCacheArchive::TryLoad())
+		{
+			glyphWarmed = true;
+			glyphProgress = 1.;
+			return;
+		}
 		LanguagePacks::CollectCodepoints(glyphCodepoints);
 		glyphIt = glyphCodepoints.begin();
 		glyphWarmStart = std::chrono::steady_clock::now();
@@ -108,6 +117,11 @@ void GameLoadingPanel::WarmGlyphs()
 		Logger::Log("Warmed the glyph cache for the language pack \"" + packName + "\": "
 			+ to_string(glyphsWarmed) + " code points in " + to_string(totalMs) + " ms.",
 			Logger::Level::INFO);
+
+		// The pack's glyph state is now complete: save it so the next start
+		// with the same pack does not pay the rasterizing cost again. The
+		// compression runs in a background task, not this one.
+		GlyphCacheArchive::Save(queue);
 	}
 }
 

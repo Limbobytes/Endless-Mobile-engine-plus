@@ -17,6 +17,8 @@ this program. If not, see <https://www.gnu.org/licenses/>.
 
 #include "../opengl.h"
 
+#include <vector>
+
 
 
 // Dynamic single-channel (8-bit red) OpenGL texture atlas for glyph rendering.
@@ -37,6 +39,23 @@ public:
 	// Upload glyph bitmap data to the atlas. The pitch is the byte distance
 	// between rows of the bitmap data.
 	void Upload(int x, int y, int width, int height, int pitch, const unsigned char *data);
+
+	// Restore the shelf-packing cursor that Allocate left off at, e.g. after
+	// loading a cached atlas whose pixels were saved at this state.
+	void SetState(int x, int y, int rowHeight);
+
+	// Read back the shelf-packing cursor, e.g. to save it alongside the
+	// atlas pixels it produced.
+	void GetState(int *x, int *y, int *rowHeight) const;
+
+	// Replace the first 'rows' rows of the atlas with the given pixel data
+	// ('rows' * Width() single-channel bytes, top-down). One bulk upload.
+	void UploadRows(int rows, const unsigned char *data);
+
+	// Read back the used rows of the atlas (the rows the packing cursor has
+	// advanced past, top-down). Must be called on the thread with the GL
+	// context. Returns an empty vector if nothing has been packed yet.
+	std::vector<unsigned char> ReadUsedRows(int *rows) const;
 
 	// Get the texture ID.
 	GLuint Texture() const;

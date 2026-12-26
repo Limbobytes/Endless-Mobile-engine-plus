@@ -388,6 +388,8 @@ target_sources(EndlessSkyLib PRIVATE
 	WormholeStrategy.h
 	ZipFile.cpp
 	ZipFile.h
+	ZipWriter.cpp
+	ZipWriter.h
 	ZoomGesture.cpp
 	ZoomGesture.h
 	opengl.cpp
@@ -493,6 +495,8 @@ target_sources(EndlessSkyLib PRIVATE
 	text/Format.cpp
 	text/Format.h
 	text/GlyphCache.h
+	text/GlyphCacheArchive.cpp
+	text/GlyphCacheArchive.h
 	text/Layout.h
 	text/Table.cpp
 	text/Table.h

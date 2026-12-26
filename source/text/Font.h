@@ -75,6 +75,32 @@ public:
 
 	void Load(const std::vector<FontSource> &faces, int size);
 
+	// A glyph in a serializable form, e.g. for the language pack's glyph
+	// cache (see GlyphCacheArchive).
+	struct CachedGlyph {
+		std::uint32_t codepoint = 0;
+		GlyphCache glyph;
+	};
+
+	// A copy of the glyph cache: every cached code point with its metrics and
+	// atlas placement. Does not touch the GL state.
+	std::vector<CachedGlyph> ExportGlyphs() const;
+	// Replace the whole glyph cache with the given one. The entries are
+	// validated first; if any of them is inconsistent with the atlas, nothing
+	// is imported and false is returned.
+	bool ImportGlyphs(const std::vector<CachedGlyph> &glyphs);
+
+	// The atlas dimensions, or 0 if the atlas does not exist (yet).
+	int AtlasWidth() const noexcept;
+	int AtlasHeight() const noexcept;
+	// Restore the atlas pixels and the packing cursor that produced them (the
+	// glyph import must use the same state). GL-thread only.
+	void SetAtlasState(int x, int y, int rowHeight);
+	void UploadAtlasRows(int rows, const unsigned char *data);
+	std::vector<unsigned char> ReadAtlasRows(int *rows) const;
+	// Read back the packing cursor, to save it alongside the atlas pixels.
+	void AtlasState(int *x, int *y, int *rowHeight) const;
+
 	// Draw a text string, subject to the given layout and truncation strategy.
 	void Draw(const DisplayText &text, const Point &point, const Color &color) const;
 	void DrawAliased(const DisplayText &text, double x, double y, const Color &color) const;

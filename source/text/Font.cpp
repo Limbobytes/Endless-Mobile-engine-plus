@@ -322,6 +322,123 @@ GlyphCache Font::RenderGlyph(const FontFace &face, uint32_t codepoint) const
 
 
 
+vector<Font::CachedGlyph> Font::ExportGlyphs() const
+{
+	vector<CachedGlyph> glyphs;
+	glyphs.reserve(cache.size());
+	for(const auto &it : cache)
+		glyphs.push_back(CachedGlyph{it.first, it.second});
+	return glyphs;
+}
+
+
+
+bool Font::ImportGlyphs(const vector<CachedGlyph> &glyphs)
+{
+	// Placed glyphs must describe a bitmap that lies in the atlas; the rest
+	// must carry no atlas placement at all.
+	const float atlasW = atlas ? static_cast<float>(atlas->Width()) : 0.f;
+	const float atlasH = atlas ? static_cast<float>(atlas->Height()) : 0.f;
+	if(!atlas)
+		return false;
+
+	for(const CachedGlyph &cached : glyphs)
+	{
+		if(cached.codepoint > 0xFFFF)
+			return false;
+		const GlyphCache &glyph = cached.glyph;
+		if(!isfinite(glyph.advance))
+			return false;
+		if(!glyph.placed)
+		{
+			// Whitespace and glyphs dropped for a full atlas never entered it.
+			if(glyph.uvRect[0] || glyph.uvRect[1] || glyph.uvRect[2] || glyph.uvRect[3])
+				return false;
+			continue;
+		}
+		if(glyph.isWhitespace || glyph.bitmapW <= 0 || glyph.bitmapH <= 0)
+			return false;
+		if(glyph.uvRect[0] < 0.f || glyph.uvRect[1] < 0.f
+			|| glyph.uvRect[2] > 1.f || glyph.uvRect[3] > 1.f
+			|| glyph.uvRect[2] <= glyph.uvRect[0] || glyph.uvRect[3] <= glyph.uvRect[1])
+			return false;
+		// The rectangle must match the recorded bitmap size exactly, so the
+		// restored atlas image lines up with the restored coordinates.
+		const float w = (glyph.uvRect[2] - glyph.uvRect[0]) * atlasW;
+		const float h = (glyph.uvRect[3] - glyph.uvRect[1]) * atlasH;
+		if(abs(w - static_cast<float>(glyph.bitmapW)) > 0.01f
+			|| abs(h - static_cast<float>(glyph.bitmapH)) > 0.01f)
+			return false;
+	}
+
+	cache.clear();
+	for(const CachedGlyph &cached : glyphs)
+		cache.emplace(cached.codepoint, cached.glyph);
+	return true;
+}
+
+
+
+int Font::AtlasWidth() const noexcept
+{
+	return atlas ? atlas->Width() : 0;
+}
+
+
+
+int Font::AtlasHeight() const noexcept
+{
+	return atlas ? atlas->Height() : 0;
+}
+
+
+
+void Font::SetAtlasState(int x, int y, int rowHeight)
+{
+	if(atlas)
+		atlas->SetState(x, y, rowHeight);
+}
+
+
+
+void Font::AtlasState(int *x, int *y, int *rowHeight) const
+{
+	if(!atlas)
+	{
+		if(x)
+			*x = 0;
+		if(y)
+			*y = 0;
+		if(rowHeight)
+			*rowHeight = 0;
+		return;
+	}
+	atlas->GetState(x, y, rowHeight);
+}
+
+
+
+void Font::UploadAtlasRows(int rows, const unsigned char *data)
+{
+	if(atlas)
+		atlas->UploadRows(rows, data);
+}
+
+
+
+vector<unsigned char> Font::ReadAtlasRows(int *rows) const
+{
+	if(!atlas)
+	{
+		if(rows)
+			*rows = 0;
+		return {};
+	}
+	return atlas->ReadUsedRows(rows);
+}
+
+
+
 void Font::SetUpShader() const
 {
 	shader = GameData::Shaders().Get("font");

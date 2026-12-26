@@ -302,6 +302,8 @@ const vector<LanguagePacks::Pack> &LanguagePacks::List()
 				pack.language = node.Token(1);
 			else if(key == "about")
 				pack.about = node.Token(1);
+			else if(key == "pkg_version")
+				pack.pkgVersion = node.Token(1);
 			else if(key == "engine")
 				ParseRange(node, pack.engineMin, pack.engineMax);
 			else if(key == "data")

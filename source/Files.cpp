@@ -56,6 +56,7 @@ namespace {
 	filesystem::path gameDataPackagePath;
 	filesystem::path userFontsPath;
 	filesystem::path userLanguagesPath;
+	filesystem::path cachePath;
 	filesystem::path testPath;
 
 	shared_ptr<iostream> errorLog;
@@ -360,6 +361,21 @@ void Files::Init(const char *const *argv)
 	userLanguagesPath = config / "lang";
 	CreateFolder(userLanguagesPath);
 
+	// Create the "cache" directory for disposable derived data, e.g. the glyph
+	// cache of the active language pack. Unlike the directories above, the
+	// game runs fine without it: only the rebuild of the cached data is lost.
+	cachePath = config / "cache";
+	try
+	{
+		CreateFolder(cachePath);
+	}
+	catch(...)
+	{
+		Logger::Log("Unable to create the cache directory \""
+			+ cachePath.string() + "\"; derived data will not be cached.",
+			Logger::Level::WARNING);
+	}
+
 	// Check that all the directories exist.
 	if(!Exists(dataPath) || !Exists(imagePath) || !Exists(soundPath))
 		throw runtime_error("Unable to find the resource directories!");
@@ -464,6 +480,13 @@ const filesystem::path &Files::UserFonts()
 const filesystem::path &Files::UserLanguages()
 {
 	return userLanguagesPath;
+}
+
+
+
+const filesystem::path &Files::Cache()
+{
+	return cachePath;
 }
 
 

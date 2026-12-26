@@ -98,6 +98,84 @@ void TextureAtlas::Upload(int x, int y, int width, int height, int pitch, const 
 
 
 
+void TextureAtlas::SetState(int x, int y, int rowHeight)
+{
+	currentX = x;
+	currentY = y;
+	this->rowHeight = rowHeight;
+}
+
+
+
+void TextureAtlas::GetState(int *x, int *y, int *rowHeight) const
+{
+	if(x)
+		*x = currentX;
+	if(y)
+		*y = currentY;
+	if(rowHeight)
+		*rowHeight = this->rowHeight;
+}
+
+
+
+void TextureAtlas::UploadRows(int rows, const unsigned char *data)
+{
+	if(rows <= 0 || rows > atlasHeight || !data)
+		return;
+
+	glBindTexture(GL_TEXTURE_2D, texture);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, atlasWidth, rows, GL_RED, GL_UNSIGNED_BYTE, data);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+}
+
+
+
+vector<unsigned char> TextureAtlas::ReadUsedRows(int *rows) const
+{
+	if(rows)
+		*rows = 0;
+
+	// The rows the cursor has advanced past hold every packed glyph; the
+	// current partial row (from currentY up) is covered by rowHeight.
+	const int used = min(currentY + rowHeight, atlasHeight);
+	if(used <= 0)
+		return {};
+
+	// Reading a texture back requires attaching it to a framebuffer.
+	GLint boundFbo = 0;
+	GLint boundTexture = 0;
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &boundFbo);
+	glGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTexture);
+
+	GLuint fbo = 0;
+	glGenFramebuffers(1, &fbo);
+	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+
+	vector<unsigned char> data;
+	if(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+	{
+		data.resize(static_cast<size_t>(atlasWidth) * used);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+		glReadPixels(0, 0, atlasWidth, used, GL_RED, GL_UNSIGNED_BYTE, data.data());
+		glPixelStorei(GL_PACK_ALIGNMENT, 4);
+		if(rows)
+			*rows = used;
+
+		// No flip: the attachment maps texture row 0 (t = 0) to framebuffer
+		// row 0, which is where glReadPixels starts, so the buffer already
+		// holds the atlas rows top-down - the same order UploadRows expects.
+	}
+
+	glBindFramebuffer(GL_FRAMEBUFFER, boundFbo);
+	glDeleteFramebuffers(1, &fbo);
+	return data;
+}
+
+
+
 GLuint TextureAtlas::Texture() const
 {
 	return texture;

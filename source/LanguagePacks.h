@@ -63,6 +63,14 @@ public:
 		// A description of the pack, from its manifest.
 		std::string about;
 
+		// The pack's content version, from its manifest (`pkg_version`). It is
+		// an opaque string that the pack author bumps when the pack's content
+		// changes in a way the pack itself wants to key on; the engine uses it
+		// only to decide whether a saved glyph cache (see text/
+		// GlyphCacheArchive) still matches this pack. A pack without this
+		// field never uses the glyph cache, in either direction.
+		std::string pkgVersion;
+
 		// The engine and data version ranges the pack was written for. Each
 		// bound is empty when open (no limit); both empty means unrestricted.
 		std::string engineMin;
