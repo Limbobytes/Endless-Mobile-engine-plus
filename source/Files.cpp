@@ -361,10 +361,33 @@ void Files::Init(const char *const *argv)
 	userLanguagesPath = config / "lang";
 	CreateFolder(userLanguagesPath);
 
-	// Create the "cache" directory for disposable derived data, e.g. the glyph
-	// cache of the active language pack. Unlike the directories above, the
-	// game runs fine without it: only the rebuild of the cached data is lost.
-	cachePath = config / "cache";
+	// The directory for disposable derived data, e.g. the glyph cache of the
+	// active language pack. It lives in the platform's cache space - which
+	// the system may purge at any time - rather than beside the player's
+	// data: losing its contents only costs a rebuild. Unlike the directories
+	// above, the game runs fine without it.
+#ifdef __ANDROID__
+	// The application cache directory: SDL exposes the internal files
+	// directory (/data/data/<package>/files), whose parent holds the
+	// cache directory the system's "clear cache" button manages.
+	const char *internalFiles = SDL_AndroidGetInternalStoragePath();
+	if(internalFiles && *internalFiles)
+		cachePath = filesystem::path(internalFiles).parent_path() / "cache";
+#else
+	// XDG base directory spec: $XDG_CACHE_HOME/endless-sky, defaulting to
+	// ~/.cache/endless-sky.
+	const char *cacheHome = getenv("XDG_CACHE_HOME");
+	if(cacheHome && *cacheHome)
+		cachePath = filesystem::path(cacheHome) / "endless-sky";
+	else
+	{
+		const char *home = getenv("HOME");
+		if(home && *home)
+			cachePath = filesystem::path(home) / ".cache" / "endless-sky";
+	}
+#endif
+	if(cachePath.empty())
+		cachePath = config / "cache";
 	try
 	{
 		CreateFolder(cachePath);

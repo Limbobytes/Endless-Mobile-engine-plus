@@ -51,8 +51,10 @@ public:
 	// The directory where the engine's own built-in language packs live, like
 	// GlobalPlugins() for plugins.
 	static const std::filesystem::path &GlobalLanguages();
-	// The directory for disposable derived data, e.g. the glyph cache of the
-	// active language pack. Losing its contents only costs a rebuild.
+	// The platform's cache directory for disposable derived data, e.g. the
+	// glyph cache of the active language pack: the Android application cache
+	// space, or $XDG_CACHE_HOME/endless-sky on other systems. The system may
+	// purge it at any time; losing its contents only costs a rebuild.
 	static const std::filesystem::path &Cache();
 	static const std::filesystem::path &Tests();
 
